@@ -1,11 +1,25 @@
-﻿using System.Text.Json.Serialization;
+﻿using PillSync.Api.Models;
+using System.Text.Json.Serialization;
 
 namespace PillSync.Api.Ai.Dto;
+
+public record IntakeSettings(
+    FrequencyKind Frequency,
+    int Interval, // X для «каждые X дней/недель/месяцев», иначе 1
+    int DosesPerDay,  // 1–3, 4 = «более 3»
+    MealRelation Meal,
+    int OffsetMinutes = 0)
+{
+    public static IntakeSettings Default => new(FrequencyKind.Daily, 1, 1, MealRelation.Unknown);
+}
+
 public record MedicationInput(
-    string Name,
-    string? ActiveIngredient,
-    string? Dose,
-    string? DoseUnit);
+    string Name, string? ActiveIngredient, string? Dose, string? DoseUnit,
+    IntakeSettings? Intake = null);
+
+public record DrugInteraction(
+    string DrugA, string DrugB, InteractionSeverity Severity,
+    string Description, string Recommendation, string? Source = null);
 
 // сервер берет userId из JWT
 public record InteractionCheckRequest(IReadOnlyList<MedicationInput> Medications);
@@ -24,10 +38,6 @@ public enum CheckStatus {
     Completed,
     InsufficientData
 }
-
-public record DrugInteraction(
-    string DrugA, string DrugB, InteractionSeverity Severity,
-    string Description, string Recommendation, string? Source = null);
 
 public record IntakeScheduleItem(
     string Medication,

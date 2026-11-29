@@ -1,15 +1,30 @@
 ﻿using PillSync.Api.Ai.Dto;
+using PillSync.Api.Models;
 
 namespace PillSync.Api.Ai;
 
 public class GroundedInteractionClient(
-    IYandexAiClient llm, IGroundedSearchClient search, ILogger<GroundedInteractionClient> log) : IYandexAiClient
+    IGroundedSearchClient search, IMealRelationResolver meals,
+    ILogger<GroundedInteractionClient> log) : IYandexAiClient
 {
     public async Task<InteractionCheckResult> CheckInteractionsAsync(
         InteractionCheckRequest request, CancellationToken ct = default)
     {
-        var meds = request.Medications;
-        var llmTask = TryLlmAsync(request, ct);  // расписание и доп. предупреждения, параллельно с поиском
+        var raw = request.Medications;
+
+        if (raw.Count < 2)
+        {
+            var single = IntakePlanner.Build(raw, []);
+            return new InteractionCheckResult([], ToItems(single))
+            {
+                Status = CheckStatus.InsufficientData,
+                Message = "Для проверки совместимости нужно минимум два препарата."
+            };
+        }
+
+        // Правило приёма: только если пользователь его не знает
+        var meds = new List<MedicationInput>();
+        foreach (var m in raw) meds.Add(await WithResolvedMealAsync(m, ct));
 
         var found = new List<DrugInteraction>();
         var unresolved = new List<(string A, string B)>();
@@ -19,6 +34,7 @@ public class GroundedInteractionClient(
             {
                 var (a, b) = (meds[i].Name, meds[j].Name);
                 var ev = await search.CheckPairAsync(meds[i], meds[j], ct);
+
                 switch (ev.Verdict)
                 {
                     case PairVerdict.Contraindicated:
@@ -32,56 +48,55 @@ public class GroundedInteractionClient(
                     case PairVerdict.Unclear:
                         unresolved.Add((a, b));
                         break;
-                        // NotFound: пара проверена, в инструкциях ничего нет
                 }
             }
 
-        var fromLlm = await llmTask;
-        foreach (var li in fromLlm?.Interactions ?? []) // берется наибольшая тяжесть от ии и search
+        var plan = IntakePlanner.Build(meds, found);
+
+        var (status, main) = unresolved.Count > 0
+            ? (CheckStatus.InsufficientData,
+               "Не удалось оценить пары: " + string.Join("; ", unresolved.Select(u => $"{u.A} + {u.B}")) +
+               ". Это не означает, что они безопасны: проконсультируйтесь с врачом или фармацевтом.")
+            : (CheckStatus.Completed, found.Count == 0
+               ? "В инструкциях не найдено сведений о взаимодействии между указанными препаратами. Это не гарантия безопасности."
+               : "Показаны найденные сочетания. Список может быть неполным.");
+
+        var notes = new List<string> { main };
+        if (!plan.AllConstraintsMet)
+            notes.Add("Не все приёмы удалось развести по времени так, как требуют взаимодействия: " +
+                      "уточните расписание у врача или фармацевта.");
+
+        return new InteractionCheckResult(found, ToItems(plan))
         {
-            var k = found.FindIndex(f => SamePair(f, li.DrugA, li.DrugB));
-            if (k < 0) found.Add(li);
-            else if (li.Severity > found[k].Severity) found[k] = found[k] with { Severity = li.Severity };
-        }
-        unresolved.RemoveAll(u => found.Any(f => SamePair(f, u.A, u.B)));
-
-        var schedule = fromLlm?.Schedule ?? [];
-
-        if (meds.Count < 2)
-            return new InteractionCheckResult(found, schedule)
-            {
-                Message = "Для проверки совместимости нужно минимум два препарата."
-            };
-
-        if (unresolved.Count > 0)
-            return new InteractionCheckResult(found, schedule)
-            {
-                Status = CheckStatus.InsufficientData,
-                Message = "Не удалось оценить пары: " +
-                          string.Join("; ", unresolved.Select(u => $"{u.A} + {u.B}")) +
-                          ". Это не означает, что они безопасны: проконсультируйтесь с врачом или фармацевтом."
-            };
-
-        return new InteractionCheckResult(found, schedule)
-        {
-            Message = found.Count == 0
-                ? "В инструкциях не найдено сведений о взаимодействии между указанными препаратами. Это не гарантия безопасности."
-                : "Показаны найденные сочетания. Список может быть неполным."
+            Status = status,
+            Message = string.Join(" ", notes)
         };
     }
 
-    private async Task<InteractionCheckResult?> TryLlmAsync(InteractionCheckRequest r, CancellationToken ct)
+    private async Task<MedicationInput> WithResolvedMealAsync(MedicationInput m, CancellationToken ct)
     {
-        try { return await llm.CheckInteractionsAsync(r, ct); }
-        catch (AiUnavailableException ex)
+        var s = m.Intake ?? IntakeSettings.Default;
+        if (s.Frequency == FrequencyKind.AsNeeded || s.Meal != MealRelation.Unknown)
+            return m;
+
+        try
         {
-            log.LogWarning(ex, "LLM недоступна, продолжаем без неё");
-            return null;
+            var fact = await meals.ResolveAsync(m, ct);
+            return m with { Intake = s with { Meal = fact.Relation, OffsetMinutes = fact.OffsetMinutes } };
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            log.LogWarning(ex, "Не удалось узнать правило приёма относительно еды для {Name}", m.Name);
+            return m;   // останется Unknown
         }
     }
 
-    private static bool SamePair(DrugInteraction i, string a, string b) =>
-        (Eq(i.DrugA, a) && Eq(i.DrugB, b)) || (Eq(i.DrugA, b) && Eq(i.DrugB, a));
+    private static List<IntakeScheduleItem> ToItems(IntakePlanner.Plan plan) =>
+        plan.Doses.Select(d => new IntakeScheduleItem(d.Medication, d.Time, d.Instruction))
+            .Concat(plan.AsNeeded.Select(n =>
+                new IntakeScheduleItem(n, "по необходимости", "принимать только по необходимости")))
+            .ToList();
 
-    private static bool Eq(string x, string y) => string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
+    private static List<IntakeScheduleItem> ToItems(IReadOnlyList<MedicationInput> meds) =>
+        ToItems(IntakePlanner.Build(meds, []));
 }
