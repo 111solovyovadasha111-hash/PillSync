@@ -17,16 +17,28 @@ public class YandexFoundationModelsClient : IYandexAiClient
 
 Порядок работы:
 1. Определи действующее вещество каждого препарата: используй activeIngredient, а если оно пустое — определи по названию.
-2. Перебери ВСЕ пары препаратов. Для каждой запиши в checked: interacts=true, если по действующим веществам
-   известно клинически значимое взаимодействие, иначе false.
+2. Перебери ВСЕ пары препаратов (для N препаратов их N*(N-1)/2). Для каждой пары запиши в checked
+   механизм возможного взаимодействия (reason) и вердикт interacts.
 3. Для каждой пары с interacts=true добавь запись в interactions.
 4. Составь расписание: ровно одна запись на каждый препарат.
 
-Особое внимание уделяй сочетаниям (это подсказка, проверяй все пары, а не только их):
-- антикоагулянты, антиагреганты и НПВС между собой (риск кровотечений);
-- статины с макролидами и азольными противогрибковыми;
-- ингибиторы ФДЭ-5 с нитратами;
-- несколько препаратов, удлиняющих интервал QT, или несколько седативных.
+Какие механизмы проверять (это подсказка, а не весь список — проверяй каждую пару):
+- кровотечения: антикоагулянты, антиагреганты, НПВС, антидепрессанты (СИОЗС);
+- серотонинергические средства вместе: СИОЗС и СИОЗСН, трамадол, линезолид и другие ингибиторы МАО, триптаны;
+- удлинение интервала QT: макролиды, фторхинолоны, амиодарон, антипсихотики, ондансетрон;
+- угнетение ЦНС: опиоиды, бензодиазепины, снотворные;
+- ферменты печени (CYP3A4, CYP1A2, CYP2C9, CYP2D6): ингибиторы или индукторы вместе с препаратами,
+  которые ими метаболизируются, особенно с узким терапевтическим окном
+  (варфарин, дигоксин, теофиллин, литий, метотрексат, колхицин, тизанидин);
+- почки и электролиты: НПВС, ингибиторы АПФ и сартаны, калийсберегающие диуретики, литий;
+- брадикардия и блокады: верапамил, дилтиазем, бета-блокаторы, амиодарон, дигоксин;
+- снижение всасывания: препараты кальция, железа, магния, антациды вместе с антибиотиками
+  (тетрациклины, фторхинолоны) и левотироксином.
+
+Принцип осторожности: лучше лишнее предупреждение, чем пропущенное. Если есть правдоподобный механизм
+взаимодействия, ставь interacts=true и severity не ниже Moderate. interacts=false допустим только когда ты
+уверен, что общего механизма нет, и тогда в reason объясни почему (например, "разные пути метаболизма,
+общих рисков нет"), а не просто "нет".
 
 Тяжесть:
 - Major — угроза жизни или тяжёлые осложнения, сочетание обычно противопоказано;
@@ -37,7 +49,7 @@ public class YandexFoundationModelsClient : IYandexAiClient
 Верни ТОЛЬКО один JSON-объект без markdown и пояснений:
 {
   "status": "ok" | "insufficient_data",
-  "checked": [ { "a": "...", "b": "...", "interacts": true | false } ],
+  "checked": [ { "a": "...", "b": "...", "reason": "механизм одной короткой фразой", "interacts": true | false } ],
   "interactions": [ { "drugA": "...", "drugB": "...", "severity": "Minor|Moderate|Major",
                       "description": "...", "recommendation": "..." } ],
   "schedule": [ { "medication": "...", "timeOfDay": "HH:mm", "instruction": "..." } ]
@@ -45,27 +57,65 @@ public class YandexFoundationModelsClient : IYandexAiClient
 
 Правила:
 - status "insufficient_data" только если хотя бы одно название явно не лекарство и ты не можешь его опознать.
-  Если все названия — известные препараты, ВСЕГДА возвращай "ok". Пустой interactions при "ok" означает,
-  что известных взаимодействий нет.
+  Если все названия — известные препараты, ВСЕГДА возвращай "ok".
+- checked должен содержать КАЖДУЮ пару. Пустой interactions допустим только если во всех записях checked interacts=false.
 - В drugA, drugB, a, b и medication копируй названия посимвольно, как во входных данных.
 - timeOfDay ВСЕГДА время HH:mm, например "08:00". instruction ВСЕГДА непустая строка:
   "после еды", "натощак" или "независимо от еды". Никаких null.
-- Если препараты взаимодействуют, разнеси их по времени в расписании.
 - Пиши по-русски, коротко.
 
 Пример 1.
 Вход: [{"name":"Ибупрофен","activeIngredient":"Ибупрофен"},{"name":"Варфарин","activeIngredient":"Варфарин"},{"name":"Лоратадин","activeIngredient":"Лоратадин"}]
 Выход:
-{"status":"ok","checked":[{"a":"Ибупрофен","b":"Варфарин","interacts":true},{"a":"Ибупрофен","b":"Лоратадин","interacts":false},{"a":"Варфарин","b":"Лоратадин","interacts":false}],
+{"status":"ok","checked":[{"a":"Ибупрофен","b":"Варфарин","reason":"НПВС и антикоагулянт: риск кровотечений","interacts":true},{"a":"Ибупрофен","b":"Лоратадин","reason":"разные механизмы и пути метаболизма, общих рисков нет","interacts":false},{"a":"Варфарин","b":"Лоратадин","reason":"разные механизмы и пути метаболизма, общих рисков нет","interacts":false}],
 "interactions":[{"drugA":"Ибупрофен","drugB":"Варфарин","severity":"Major","description":"Повышенный риск кровотечений.","recommendation":"Не принимать вместе без назначения врача."}],
 "schedule":[{"medication":"Ибупрофен","timeOfDay":"08:00","instruction":"после еды"},{"medication":"Варфарин","timeOfDay":"20:00","instruction":"независимо от еды"},{"medication":"Лоратадин","timeOfDay":"12:00","instruction":"независимо от еды"}]}
 
 Пример 2.
+Вход: [{"name":"Эналаприл","activeIngredient":"Эналаприл"},{"name":"Верошпирон","activeIngredient":"Спиронолактон"}]
+Выход:
+{"status":"ok","checked":[{"a":"Эналаприл","b":"Верошпирон","reason":"ингибитор АПФ и калийсберегающий диуретик: риск повышения калия","interacts":true}],
+"interactions":[{"drugA":"Эналаприл","drugB":"Верошпирон","severity":"Moderate","description":"Риск повышенного калия в крови.","recommendation":"Нужен контроль калия и функции почек врачом."}],
+"schedule":[{"medication":"Эналаприл","timeOfDay":"08:00","instruction":"независимо от еды"},{"medication":"Верошпирон","timeOfDay":"09:00","instruction":"после еды"}]}
+
+Пример 3.
 Вход: [{"name":"Амоксициллин","activeIngredient":"Амоксициллин"},{"name":"Лоратадин","activeIngredient":"Лоратадин"}]
 Выход:
-{"status":"ok","checked":[{"a":"Амоксициллин","b":"Лоратадин","interacts":false}],"interactions":[],
+{"status":"ok","checked":[{"a":"Амоксициллин","b":"Лоратадин","reason":"разные механизмы и пути выведения, общих рисков нет","interacts":false}],"interactions":[],
 "schedule":[{"medication":"Амоксициллин","timeOfDay":"08:00","instruction":"независимо от еды"},{"medication":"Лоратадин","timeOfDay":"12:00","instruction":"независимо от еды"}]}
 """;
+
+    private static string? Resolve(string? raw, Dictionary<string, string> canon)
+    {
+        var key = raw?.Trim();
+        if (string.IsNullOrEmpty(key)) return null;
+        if (canon.TryGetValue(key, out var exact)) return exact;
+
+        // допускаем мелкие искажения: примерно одна ошибка на 6 букв
+        string? best = null;
+        var bestDist = int.MaxValue;
+        var tie = false;
+        foreach (var (k, v) in canon)
+        {
+            var d = Levenshtein(key.ToLowerInvariant(), k.ToLowerInvariant());
+            if (d > Math.Max(1, Math.Min(key.Length, k.Length) / 6)) continue;
+            if (d < bestDist) { best = v; bestDist = d; tie = false; }
+            else if (d == bestDist && v != best) tie = true;
+        }
+        return tie ? null : best;   // два одинаково похожих кандидата → не гадаем
+    }
+
+    private static int Levenshtein(string a, string b)
+    {
+        var d = new int[a.Length + 1, b.Length + 1];
+        for (var i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (var j = 0; j <= b.Length; j++) d[0, j] = j;
+        for (var i = 1; i <= a.Length; i++)
+            for (var j = 1; j <= b.Length; j++)
+                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1),
+                                   d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+        return d[a.Length, b.Length];
+    }
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -90,15 +140,22 @@ public class YandexFoundationModelsClient : IYandexAiClient
         InteractionCheckRequest request, CancellationToken ct = default)
     {
         _log.LogInformation("modelUri = {Uri}", $"gpt://{_opt.FolderId}/{_opt.Model}/{_opt.ModelVersion}");
+        var modelUri = string.IsNullOrWhiteSpace(_opt.ModelVersion)
+            ? $"gpt://{_opt.FolderId}/{_opt.Model}"                       // aliceai-llm без версии
+            : $"gpt://{_opt.FolderId}/{_opt.Model}/{_opt.ModelVersion}";
+
+        var completion = new Dictionary<string, object>
+        {
+            ["stream"] = false,
+            ["temperature"] = _opt.Temperature,
+            ["maxTokens"] = _opt.MaxTokens.ToString(),
+        };
+        if (!string.IsNullOrWhiteSpace(_opt.ReasoningMode))
+            completion["reasoningOptions"] = new { mode = _opt.ReasoningMode };
         var payload = new
         {
-            modelUri = $"gpt://{_opt.FolderId}/{_opt.Model}/{_opt.ModelVersion}",
-            completionOptions = new // параметры генерации
-            {
-                stream = false,
-                temperature = _opt.Temperature,
-                maxTokens = _opt.MaxTokens.ToString()
-            },
+            modelUri = modelUri,
+            completionOptions = completion,
             messages = new[] // параметры для ии - промт + список лекарств
             {
                 new { role = "system", text = SystemPrompt },
@@ -119,6 +176,7 @@ public class YandexFoundationModelsClient : IYandexAiClient
         using (response)
         {
             var raw = await response.Content.ReadAsStringAsync(ct);
+            _log.LogInformation("RAW: {Raw}", raw);
             if (!response.IsSuccessStatusCode)
             {
                 _log.LogError("Yandex AI вернул {Status}: {Body}", (int)response.StatusCode, raw);
@@ -201,9 +259,9 @@ public class YandexFoundationModelsClient : IYandexAiClient
         {
             if (i.Severity == InteractionSeverity.None) continue;
 
-            if (!canon.TryGetValue(i.DrugA?.Trim() ?? "", out var a) ||
-                !canon.TryGetValue(i.DrugB?.Trim() ?? "", out var b) ||
-                a == b ||
+            var a = Resolve(i.DrugA, canon);
+            var b = Resolve(i.DrugB, canon);
+            if (a is null || b is null || a == b ||
                 !Enum.IsDefined(i.Severity) ||
                 string.IsNullOrWhiteSpace(i.Description))
             {
@@ -213,14 +271,27 @@ public class YandexFoundationModelsClient : IYandexAiClient
             interactions.Add(i with { DrugA = a, DrugB = b });
         }
 
+        foreach (var c in parsed.Checked ?? [])
+        {
+            if (c.Interacts != true) continue;
+            var x = Resolve(c.A, canon);
+            var y = Resolve(c.B, canon);
+            if (x is null || y is null || x == y) continue;
+
+            var already = interactions.Any(i =>
+                (i.DrugA == x && i.DrugB == y) || (i.DrugA == y && i.DrugB == x));
+            if (!already)
+                interactions.Add(new DrugInteraction(x, y, InteractionSeverity.Moderate,
+                    string.IsNullOrWhiteSpace(c.Reason) ? "Возможное взаимодействие." : c.Reason!,
+                    "Обсудите сочетание с врачом или фармацевтом."));
+        }
+
         // Расписание: ровно одна запись на каждый введённый препарат
         var schedule = new List<IntakeScheduleItem>();
         for (var n = 0; n < request.Medications.Count; n++)
         {
             var name = request.Medications[n].Name;
-            var item = (parsed.Schedule ?? []).FirstOrDefault(s =>
-                s.Medication is not null && canon.TryGetValue(s.Medication.Trim(), out var c) && c == name);
-
+            var item = (parsed.Schedule ?? []).FirstOrDefault(s => Resolve(s.Medication, canon) == name);
             var time = item is not null && TimeRx.IsMatch(item.TimeOfDay ?? "")
                 ? item.TimeOfDay!
                 : $"{Math.Min(8 + n * 4, 22):00}:00";   // запасное время
@@ -239,9 +310,11 @@ public class YandexFoundationModelsClient : IYandexAiClient
                 : null
         };
     }
+    private record CheckedPair(string? A, string? B, string? Reason, bool? Interacts);
 
     private record ModelOutput(
         string? Status,
+        List<CheckedPair>? Checked,
         List<DrugInteraction>? Interactions,
         List<IntakeScheduleItem>? Schedule);
 

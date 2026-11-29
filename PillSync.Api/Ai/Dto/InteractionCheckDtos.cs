@@ -26,11 +26,8 @@ public enum CheckStatus {
 }
 
 public record DrugInteraction(
-    string DrugA,
-    string DrugB,
-    InteractionSeverity Severity,
-    string Description,
-    string Recommendation);
+    string DrugA, string DrugB, InteractionSeverity Severity,
+    string Description, string Recommendation, string? Source = null);
 
 public record IntakeScheduleItem(
     string Medication,

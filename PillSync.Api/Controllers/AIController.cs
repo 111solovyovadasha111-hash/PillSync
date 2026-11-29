@@ -92,28 +92,56 @@ public class AiController(
 
     // тестовый тест, существует только в debug сборке
 #if DEBUG
+    private static MedicationInput M(string name, string? inn, string dose = "1", string unit = "мг") =>
+        new(name, inn, dose, unit);
+
+    private static readonly Dictionary<string, MedicationInput[]> DevScenarios =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["pair"] = [M("Зокор", "Симвастатин", "20"), M("Клацид", "Кларитромицин", "500")],
+            ["none"] = [M("Парацетамол", "Парацетамол", "500"), M("Аскорбиновая кислота", "Аскорбиновая кислота", "500")],
+            ["one"] = [M("Аспирин", "Ацетилсалициловая кислота", "100")],
+            ["three"] = [M("Дигоксин", "Дигоксин", "0.25"), M("Кордарон", "Амиодарон", "200"), M("Омез", "Омепразол", "20")],
+            ["bleeding"] = [M("Эликвис", "Апиксабан", "5"),
+                       M("Кардиомагнил", "Ацетилсалициловая кислота + Магния гидроксид", "75"),
+                       M("Клопидогрел", "Клопидогрел", "75"),
+                       M("Кеторол экспресс", "Кеторолак", "10")],
+            ["warfarin"] = [M("Варфарин", "Варфарин", "5"), M("Трихопол", "Метронидазол", "500")],
+            ["serotonin"] = [M("Зивокс", "Линезолид", "600"), M("Золофт", "Сертралин", "50")],
+            ["tizanidine"] = [M("Сирдалуд", "Тизанидин", "4"), M("Ципролет", "Ципрофлоксацин", "500")],
+            ["colchicine"] = [M("Колхицин", "Колхицин", "1"), M("Клацид", "Кларитромицин", "500")],
+            ["lithium"] = [M("Литий карбонат", "Литий", "300"), M("Нурофен", "Ибупрофен", "400")],
+            ["unknown"] = [M("Блаблаол", null), M("Аспирин", "Ацетилсалициловая кислота", "100")],
+        };
+
     [HttpGet("dev/test-ai")]
     [AllowAnonymous]
     public async Task<IActionResult> TestAi(
-        [FromQuery] string scenario, [FromServices] IWebHostEnvironment env, CancellationToken ct)
+        [FromQuery] string? scenario,
+        [FromServices] IWebHostEnvironment env,
+        CancellationToken ct,
+        [FromQuery] bool withIngredient = true)
     {
         if (!env.IsDevelopment()) return NotFound();
 
-        MedicationInput M(string n, string? ai = null) => new(n, ai, null, null);
+        if (scenario is null || !DevScenarios.TryGetValue(scenario, out var meds))
+            return BadRequest(new { error = "Неизвестный сценарий", scenarios = DevScenarios.Keys });
 
-        var meds = scenario switch
+        // Режим «только по названию»: убираем действующее вещество
+        var sent = withIngredient
+            ? meds
+            : meds.Select(m => m with { ActiveIngredient = null }).ToArray();
+
+        try
         {
-            "pair" => new[] { M("Симвастатин"), M("Кларитромицин") },      // ожидаем Major/Moderate
-            "none" => new[] { M("Парацетамол"), M("Аскорбиновая кислота") }, // ожидаем пусто
-            "three" => new[] { M("Дигоксин"), M("Амиодарон"), M("Омепразол") },
-            "unknown" => new[] { M("Блаблаол"), M("Аспирин") },                // ожидаем InsufficientData
-            "one" => new[] { M("Аспирин") },
-            _ => null
-        };
-        if (meds is null) return BadRequest("pair | none | three | unknown | one");
-
-        try { return Ok(await ai.CheckInteractionsAsync(new InteractionCheckRequest(meds), ct)); }
-        catch (AiUnavailableException ex) { return StatusCode(502, new { error = ex.Message }); }
+            var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(sent), ct);
+            return Ok(new { scenario, withIngredient, sent, result });   // видно и что отправили, и что вернулось
+        }
+        catch (AiUnavailableException ex)
+        {
+            log.LogWarning(ex, "AI check failed");
+            return StatusCode(StatusCodes.Status502BadGateway, new { error = ex.Message });
+        }
     }
 #endif
 }
