@@ -7,6 +7,7 @@ using Microsoft.OpenApi.Models;
 using PillSync.Api.Ai;
 using PillSync.Api.Data;
 using PillSync.Api.Models;
+using System.Net.Http.Headers;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -102,25 +103,46 @@ builder.Services.Configure<YandexAiOptions>(
 
 var ai = builder.Configuration.GetSection(YandexAiOptions.SectionName).Get<YandexAiOptions>() ?? new();
 
-if (ai.UseMock)
-{
-    builder.Services.AddScoped<IYandexAiClient, MockYandexAiClient>();
-}
-else
-{
-    if (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhiteSpace(ai.FolderId))
-        throw new InvalidOperationException("YandexAi:ApiKey и YandexAi:FolderId обязательны при UseMock=false");
+if (ai.UseSearch && (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhiteSpace(ai.FolderId)))
+    throw new InvalidOperationException(
+        "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true");
 
-    builder.Services.AddHttpClient<IYandexAiClient, YandexFoundationModelsClient>((sp, http) =>
+builder.Services.AddMemoryCache();
+
+// YandexGPT: используется только для извлечения правила приёма относительно еды
+builder.Services.AddHttpClient<YandexFoundationModelsClient>((sp, http) =>
+{
+    var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
+    http.BaseAddress = new Uri(o.BaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
+    http.DefaultRequestHeaders.Add("x-folder-id", o.FolderId);
+});
+builder.Services.AddScoped<ILlmCompletion>(sp => sp.GetRequiredService<YandexFoundationModelsClient>());
+
+// Search API для проверки пар препаратов
+builder.Services.AddHttpClient<IGroundedSearchClient, YandexGenSearchClient>((sp, http) =>
+{
+    var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
+    http.BaseAddress = new Uri("https://searchapi.api.cloud.yandex.net/");
+    http.Timeout = TimeSpan.FromSeconds(30);
+    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
+});
+
+builder.Services.AddScoped<IMealRelationResolver, SearchMealRelationResolver>();
+
+builder.Services.AddScoped<MockYandexAiClient>();
+builder.Services.AddScoped<IYandexAiClient>(sp =>
+{
+    if (ai.UseSearch) 
     {
-        var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
-        http.BaseAddress = new Uri(o.BaseUrl);
-        http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
-        http.DefaultRequestHeaders.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Api-Key", o.ApiKey);
-        http.DefaultRequestHeaders.Add("x-folder-id", o.FolderId);
-    });
-}
+        return new GroundedInteractionClient(
+            sp.GetRequiredService<IGroundedSearchClient>(),
+            sp.GetRequiredService<IMealRelationResolver>(),
+            sp.GetRequiredService<ILogger<GroundedInteractionClient>>());
+    }
+    return sp.GetRequiredService<MockYandexAiClient>();
+});
 
 var app = builder.Build();
 

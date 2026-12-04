@@ -1,78 +1,84 @@
-﻿//using Microsoft.Extensions.Options;
-//using PillSync.Api.Ai.Dto;
-//using System.Text.Json;
-//using System.Text.Json.Serialization;
-//using System.Text.RegularExpressions;
+﻿using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
 
-//namespace PillSync.Api.Ai;
+namespace PillSync.Api.Ai;
 
+// Универсальный вызов YandexGPT для вычленения инфы о приеме относительно еды
+public class YandexFoundationModelsClient(
+    HttpClient http, IOptions<YandexAiOptions> opt, ILogger<YandexFoundationModelsClient> log)
+    : ILlmCompletion
+{
+    private readonly YandexAiOptions _opt = opt.Value;
 
-//public class YandexFoundationModelsClient : ILlmCompletion
-//{
-//    private static string? Resolve(string? raw, Dictionary<string, string> canon)
-//    {
-//        var key = raw?.Trim();
-//        if (string.IsNullOrEmpty(key)) return null;
-//        if (canon.TryGetValue(key, out var exact)) return exact;
+    public async Task<string?> CompleteAsync(string system, string user, CancellationToken ct = default)
+    {
+        var payload = new
+        {
+            modelUri = ModelUri(),
+            completionOptions = new Dictionary<string, object>
+            {
+                ["stream"] = false,
+                ["temperature"] = _opt.Temperature,
+                ["maxTokens"] = _opt.MaxTokens.ToString() 
+            },
+            messages = new[]
+            {
+                new { role = "system", text = system },
+                new { role = "user", text = user }
+            }
+        };
 
-//        // допускаем мелкие искажения: примерно одна ошибка на 6 букв
-//        string? best = null;
-//        var bestDist = int.MaxValue;
-//        var tie = false;
-//        foreach (var (k, v) in canon)
-//        {
-//            var d = Levenshtein(key.ToLowerInvariant(), k.ToLowerInvariant());
-//            if (d > Math.Max(1, Math.Min(key.Length, k.Length) / 6)) continue;
-//            if (d < bestDist) { best = v; bestDist = d; tie = false; }
-//            else if (d == bestDist && v != best) tie = true;
-//        }
-//        return tie ? null : best;   // два одинаково похожих кандидата → не гадаем
-//    }
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.PostAsJsonAsync("foundationModels/v1/completion", payload, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            throw new AiUnavailableException("Сервис ИИ недоступен", ex);
+        }
 
-//    private static int Levenshtein(string a, string b)
-//    {
-//        var d = new int[a.Length + 1, b.Length + 1];
-//        for (var i = 0; i <= a.Length; i++) d[i, 0] = i;
-//        for (var j = 0; j <= b.Length; j++) d[0, j] = j;
-//        for (var i = 1; i <= a.Length; i++)
-//            for (var j = 1; j <= b.Length; j++)
-//                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1),
-//                                   d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-//        return d[a.Length, b.Length];
-//    }
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                log.LogWarning("YandexGPT вернул {Status}", (int)response.StatusCode);
+                throw new AiUnavailableException($"Сервис ИИ вернул {(int)response.StatusCode}");
+            }
 
-//    public Task<string?> CompleteAsync(string system, string user, CancellationToken ct = default)
-//    {
-//        throw new NotImplementedException();
-//    }
+            var raw = await response.Content.ReadAsStringAsync(ct);
+            return ExtractText(raw);
+        }
+    }
 
-//    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
-//    {
-//        Converters = { new JsonStringEnumConverter() }
-//    };
+    private string ModelUri() =>
+        string.IsNullOrWhiteSpace(_opt.ModelVersion)
+            ? $"gpt://{_opt.FolderId}/{_opt.Model}"
+            : $"gpt://{_opt.FolderId}/{_opt.Model}/{_opt.ModelVersion}";
 
-//    private readonly HttpClient _http; // клиент, содержащий apiKey и folderId
-//    private readonly YandexAiOptions _opt;
-//    private readonly ILogger<YandexFoundationModelsClient> _log;
+    // Достаёт текст первой альтернативы. Обрезанный ответ (не FINAL) считаем неполным.
+    private string? ExtractText(string raw)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            var alt = doc.RootElement.GetProperty("result").GetProperty("alternatives")[0];
 
-//    public YandexFoundationModelsClient(
-//        HttpClient http, IOptions<YandexAiOptions> opt, ILogger<YandexFoundationModelsClient> log)
-//    {
-//        _http = http;
-//        _opt = opt.Value;
-//        _log = log;
-//    }
+            var status = alt.TryGetProperty("status", out var st) ? st.GetString() : null;
+            if (status is not null && status != "ALTERNATIVE_STATUS_FINAL")
+            {
+                log.LogWarning("YandexGPT: статус ответа {Status}", status);
+                return null;
+            }
 
-
-
-
-
-//    private record CheckedPair(string? A, string? B, string? Reason, bool? Interacts);
-
-//    private record ModelOutput(
-//        string? Status,
-//        List<CheckedPair>? Checked,
-//        List<DrugInteraction>? Interactions,
-//        List<IntakeScheduleItem>? Schedule);
-
-//}
+            return alt.GetProperty("message").GetProperty("text").GetString();
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException
+                                       or InvalidOperationException or IndexOutOfRangeException)
+        {
+            log.LogWarning("YandexGPT: неожиданный формат ответа");
+            return null;
+        }
+    }
+}

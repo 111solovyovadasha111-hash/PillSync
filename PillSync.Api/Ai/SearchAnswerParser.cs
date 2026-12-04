@@ -10,7 +10,7 @@ public enum PairVerdict {
 }
 
 public record PairEvidence(PairVerdict Verdict, string Summary, string? SourceUrl);
-
+// перевод SearchAPI в вердикт о взаимодействии препаратов
 internal static class SearchAnswerParser
 {
     private static readonly Regex Bold = new(@"\*\*(.+?)\*\*", RegexOptions.Singleline);
@@ -32,7 +32,7 @@ internal static class SearchAnswerParser
         var plain = text.Replace("**", "");
         var summary = Summarize(plain);
 
-        if (bold.Any(b => Unsure.Any(b.Contains))) // апи не ебет насчет взаимодействия
+        if (bold.Any(b => Unsure.Any(b.Contains))) // апи хз насчет взаимодействия
             return (PairVerdict.Unclear, summary);
 
         if (bold.Any(b => b.Contains("противопоказан") && !b.Contains("не противопоказан")))
@@ -40,7 +40,7 @@ internal static class SearchAnswerParser
 
         if (bold.Any(b => b.Contains("не найден") || StartsNo.IsMatch(b))) // не найдено либо нет взаимодействий
         {
-            // «не найдено», но в тексте описан серьёзный риск: не говорим «чисто»
+            // не найдено, но в тексте описан серьёзный риск -> не говорим чисто
             var low = plain.ToLowerInvariant();
             return (Serious.Any(low.Contains) ? PairVerdict.Unclear : PairVerdict.NotFound, summary);
         }
@@ -49,7 +49,7 @@ internal static class SearchAnswerParser
         if (bold.Any(b => StartsYes.IsMatch(b)))
             return (PairVerdict.Caution, summary);
 
-        return (PairVerdict.Unclear, summary);   // формат не распознан: «безопасно» не говорим
+        return (PairVerdict.Unclear, summary);   // формат не распознан: безопасно не говорим
     }
 
     private static string Summarize(string plain)

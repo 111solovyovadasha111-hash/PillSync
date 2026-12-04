@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace PillSync.Api.Ai.Dto;
 
-public record IntakeSettings(
+public record IntakeSettings( // как принимается препарат относительно еды
     FrequencyKind Frequency,
     int Interval, // X для «каждые X дней/недель/месяцев», иначе 1
     int DosesPerDay,  // 1–3, 4 = «более 3»

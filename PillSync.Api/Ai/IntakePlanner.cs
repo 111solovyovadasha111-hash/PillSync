@@ -5,12 +5,12 @@ namespace PillSync.Api.Ai;
 
 public record MealTimes(int Breakfast = 8 * 60, int Lunch = 13 * 60, int Dinner = 19 * 60);
 
-// Детерминированный планировщик приёмов. ИИ сюда не входит.
+// Планировщик приёмов без ии
 public static class IntakePlanner
 {
-    public const int InteractionGap = 120;   // минут между препаратами из одного взаимодействия
-    public const int SameDrugGap = 30;       // минут между дозами одного препарата
-    private const int Budget = 100_000;      // предел перебора
+    public const int InteractionGap = 120;  // минут между препаратами из одного взаимодействия
+    public const int SameDrugGap = 30;  // минут между дозами одного препарата
+    private const int Budget = 100_000;  // предел перебора
 
     public sealed record Dose(string Medication, string Time, string Instruction);
     public sealed record Plan(IReadOnlyList<Dose> Doses, IReadOnlyList<string> AsNeeded, bool AllConstraintsMet);
@@ -22,7 +22,7 @@ public static class IntakePlanner
     {
         meals ??= new MealTimes();
 
-        // «По необходимости» не попадает в сетку времени, но взаимодействия по нему проверяются раньше
+        // тип "по необходимости" не попадает в сетку времени
         var asNeeded = meds.Where(m => Intake(m).Frequency == FrequencyKind.AsNeeded)
                            .Select(m => m.Name).ToList();
 
@@ -36,9 +36,9 @@ public static class IntakePlanner
         var slots = new List<Slot>();
         foreach (var m in meds.Where(m => Intake(m).Frequency != FrequencyKind.AsNeeded))
         {
-            var s = Intake(m);
-            var options = Options(s, meals);
-            for (var k = 0; k < s.DosesPerDay; k++)
+            var settings = Intake(m);
+            var options = Options(settings, meals);
+            for (var k = 0; k < settings.DosesPerDay; k++)
                 slots.Add(new Slot(m.Name, Key(m.Name), options));
         }
 
@@ -126,7 +126,7 @@ public static class IntakePlanner
 
         list = list.Where(o => o.Min is >= 0 and < 1440).ToList();
 
-        // Приёмов больше, чем подходящих точек (например, 4 раза при 3 приёмах пищи): добавляем сетку
+        // приемов больше, чем подходящих точек -> добавляем сетку
         if (list.Count < s.DosesPerDay)
             list.AddRange(Grid("уточните время приёма с врачом"));
 
@@ -140,7 +140,8 @@ public static class IntakePlanner
         return r;
     }
 
-    private static IntakeSettings Intake(MedicationInput m) => m.Intake ?? IntakeSettings.Default;
+    private static IntakeSettings Intake(MedicationInput m)
+        => m.Intake ?? IntakeSettings.Default;
     private static string Key(string name) => name.Trim().ToLowerInvariant();
     private static string Hhmm(int min) => $"{min / 60:00}:{min % 60:00}";
 }

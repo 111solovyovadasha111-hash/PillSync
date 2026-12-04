@@ -25,11 +25,13 @@ Independent — независимо от приёма пищи. Если явн
 Не используй знания вне текста.
 """;
 
+// если пользователь не указал как принмать относительно еды -> спросить у SearchAPi -> извлечь правило с помощью ии
     public async Task<MealFact> ResolveAsync(MedicationInput m, CancellationToken ct = default)
     {
         var inn = (string.IsNullOrWhiteSpace(m.ActiveIngredient) ? m.Name : m.ActiveIngredient).Trim();
         var key = "meal:" + inn.ToLowerInvariant();
-        if (cache.TryGetValue(key, out MealFact? hit) && hit is not null) return hit;
+        if (cache.TryGetValue(key, out MealFact? hit) && hit is not null) // провекрка кэша
+            return hit;
 
         var answer = await search.AskAsync(
             $"Как принимать препарат {inn}: до еды, во время еды, после еды, натощак или независимо от приёма пищи? " +
@@ -40,7 +42,7 @@ Independent — независимо от приёма пищи. Если явн
         var json = await llm.CompleteAsync(Prompt, "Текст:\n" + answer.Content, ct);
         var fact = Validate(json, answer.Content, answer.Source);
 
-        // Неизвестное не кэшируем, чтобы повторный запрос мог дать результат
+        // неизвестное не кэшируем
         if (fact.Relation != MealRelation.Unknown)
             cache.Set(key, fact, TimeSpan.FromDays(30));
         return fact;

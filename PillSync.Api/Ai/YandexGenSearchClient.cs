@@ -9,43 +9,107 @@ namespace PillSync.Api.Ai;
 public interface IGroundedSearchClient
 {
     Task<PairEvidence> CheckPairAsync(MedicationInput a, MedicationInput b, CancellationToken ct = default);
-    Task<SearchAnswer> AskAsync(string question, CancellationToken ct = default);
+    Task<SearchAnswer> AskAsync(string question, CancellationToken ct = default); // для вопроса о приеме относительно еды
 }
 
 public record SearchAnswer(string? Content, string? Source);
 
+// Делает запрос к SearchAPI 
 public class YandexGenSearchClient(
     HttpClient http, IOptions<YandexAiOptions> opt, IMemoryCache cache,
     ILogger<YandexGenSearchClient> log) : IGroundedSearchClient
 {
-    // Лимит сервиса - один запрос в секунду
-    private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static readonly SemaphoreSlim Gate = new(1, 1); // лимит - 1 запрос в сек
     private static DateTime _lastCall = DateTime.MinValue;
 
-    public async Task<PairEvidence> CheckPairAsync(MedicationInput a, MedicationInput b, CancellationToken ct = default)
+    public async Task<PairEvidence> CheckPairAsync(
+        MedicationInput a, MedicationInput b, CancellationToken ct = default)
     {
         var key = "pair:" + string.Join("|", new[] { Id(a), Id(b) }.Order());
-        if (cache.TryGetValue(key, out PairEvidence? hit) && hit is not null) return hit; // взаимодействие есть в кэше
+        // сначала смотрим, ести ли в кэше
+        if (cache.TryGetValue(key, out PairEvidence? hit) && hit is not null)
+            return hit; 
 
-        var result = await AskAsync(a, b, ct);
-        if (result.Verdict != PairVerdict.Unclear)  // сбои и «неясно» не кэшируем
+        var result = await AskPairAsync(a, b, ct);
+
+        // Сбои и «неясно» не кэшируем, чтобы они не закрепились на сутки
+        if (result.Verdict != PairVerdict.Unclear)
             cache.Set(key, result, TimeSpan.FromHours(24));
+
         return result;
     }
 
+    // произвольный вопрос (для правила приёма относительно еды)
+    // возвращает распаршенный SearchAnswer
     public async Task<SearchAnswer> AskAsync(string question, CancellationToken ct = default)
     {
         var raw = await SendAsync(question, ct);
         if (raw is null) return new SearchAnswer(null, null);
 
-        using var doc = JsonDocument.Parse(raw);
-        var root = doc.RootElement;
-        if (root.TryGetProperty("isAnswerRejected", out var r) && r.ValueKind == JsonValueKind.True)
-            return new SearchAnswer(null, null);
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            var root = doc.RootElement;
 
-        var content = root.TryGetProperty("message", out var m) && m.TryGetProperty("content", out var c)
-            ? c.GetString() : null;
-        return new SearchAnswer(string.IsNullOrWhiteSpace(content) ? null : content, FirstUsedSource(root));
+            if (Flag(root, "isAnswerRejected"))
+                return new SearchAnswer(null, null);
+
+            var content = ContentOf(root);
+            return new SearchAnswer(
+                string.IsNullOrWhiteSpace(content) ? null : content,
+                FirstUsedSource(root));
+        }
+        catch (JsonException)
+        {
+            return new SearchAnswer(null, null);
+        }
+    }
+
+    private async Task<PairEvidence> AskPairAsync(MedicationInput a, MedicationInput b, CancellationToken ct)
+    {
+        var raw = await SendAsync(Question(a, b), ct);
+        return raw is null
+            ? new PairEvidence(PairVerdict.Unclear, "Сервис поиска не ответил.", null)
+            : Parse(raw);
+    }
+
+    // один вызов Search API с ограничением частоты и повторами.
+    // возвращает сырой JSON или null, если все попытки неудачны.
+    private async Task<string?> SendAsync(string question, CancellationToken ct)
+    {
+        var o = opt.Value;
+        var sites = o.SearchSites.Length > 0 ? o.SearchSites : new[] { "medi.ru" };
+
+        var body = new
+        {
+            messages = new[] { new { role = "ROLE_USER", content = question } },
+            folderId = o.FolderId,
+            site = new { site = sites }
+        };
+
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            await WaitTurnAsync(ct);
+            try
+            {
+                using var resp = await http.PostAsJsonAsync("v2/gen/search", body, ct);
+                if (resp.IsSuccessStatusCode)
+                    return await resp.Content.ReadAsStringAsync(ct);
+
+                log.LogWarning("Search API вернул {Status} (попытка {N})", (int)resp.StatusCode, attempt);
+
+                // 4xx, кроме 429, повторять бессмысленно
+                if ((int)resp.StatusCode is not (>= 500 or 429))
+                    break;
+            }
+            catch (Exception ex)
+                when ((ex is HttpRequestException or TaskCanceledException) && !ct.IsCancellationRequested)
+            {
+                log.LogWarning("Search API недоступен (попытка {N}): {Type}", attempt, ex.GetType().Name);
+            }
+        }
+
+        return null;
     }
 
     internal static PairEvidence Parse(string raw)
@@ -54,43 +118,62 @@ public class YandexGenSearchClient(
         {
             using var doc = JsonDocument.Parse(raw);
             var root = doc.RootElement;
-            bool Flag(string n) => root.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
 
-            if (Flag("isAnswerRejected") || Flag("isBulletAnswer") || Flag("isProblematicAnswer"))
-                return new(PairVerdict.Unclear, "Сервис не смог дать надёжный ответ.", null);
+            if (Flag(root, "isAnswerRejected") || Flag(root, "isBulletAnswer") || Flag(root, "isProblematicAnswer"))
+                return new PairEvidence(PairVerdict.Unclear, "Сервис не смог дать надёжный ответ.", null);
 
-            var content = root.TryGetProperty("message", out var m) && m.TryGetProperty("content", out var c)
-                ? c.GetString() : null;
+            var content = ContentOf(root);
             if (string.IsNullOrWhiteSpace(content))
-                return new(PairVerdict.Unclear, "Пустой ответ сервиса.", null);
+                return new PairEvidence(PairVerdict.Unclear, "Пустой ответ сервиса.", null);
 
             var (verdict, summary) = SearchAnswerParser.Classify(content);
-
-            string? source = null;
-            if (root.TryGetProperty("sources", out var s) && s.ValueKind == JsonValueKind.Array)
-                foreach (var item in s.EnumerateArray())
-                    if (item.TryGetProperty("used", out var u) && u.ValueKind == JsonValueKind.True &&
-                        item.TryGetProperty("url", out var url))
-                    { source = url.GetString(); break; }
-
-            return new(verdict, summary, source);
+            return new PairEvidence(verdict, summary, FirstUsedSource(root));
         }
         catch (JsonException)
         {
-            return new(PairVerdict.Unclear, "Неожиданный формат ответа сервиса.", null);
+            return new PairEvidence(PairVerdict.Unclear, "Неожиданный формат ответа сервиса.", null);
         }
     }
 
+    private static bool Flag(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+
+    private static string? ContentOf(JsonElement root) =>
+        root.TryGetProperty("message", out var m) && m.TryGetProperty("content", out var c)
+            ? c.GetString()
+            : null;
+
+    // первый источник, используемый в ответе
+    private static string? FirstUsedSource(JsonElement root)
+    {
+        if (!root.TryGetProperty("sources", out var sources) || sources.ValueKind != JsonValueKind.Array)
+            return null;
+
+        foreach (var item in sources.EnumerateArray())
+        {
+            if (item.TryGetProperty("used", out var used) && used.ValueKind == JsonValueKind.True &&
+                item.TryGetProperty("url", out var url))
+                return url.GetString();
+        }
+        return null;
+    }
+
+
+    // ограничение частоты запросов через семафор
     private static async Task WaitTurnAsync(CancellationToken ct)
     {
         await Gate.WaitAsync(ct);
         try
         {
             var wait = _lastCall.AddMilliseconds(1100) - DateTime.UtcNow;
-            if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+            if (wait > TimeSpan.Zero)
+                await Task.Delay(wait, ct);
             _lastCall = DateTime.UtcNow;
         }
-        finally { Gate.Release(); }
+        finally
+        {
+            Gate.Release();
+        }
     }
 
     private static string Clean(string? s)
@@ -98,13 +181,15 @@ public class YandexGenSearchClient(
         var t = string.Join(" ", (s ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return t.Length > 80 ? t[..80] : t;
     }
+
     private static string Id(MedicationInput m) =>
         (string.IsNullOrWhiteSpace(m.ActiveIngredient) ? m.Name : m.ActiveIngredient).Trim().ToLowerInvariant();
 
     private static string Label(MedicationInput m) =>
         string.IsNullOrWhiteSpace(m.ActiveIngredient) ||
         string.Equals(m.ActiveIngredient, m.Name, StringComparison.OrdinalIgnoreCase)
-            ? Clean(m.Name) : $"{Clean(m.Name)} ({Clean(m.ActiveIngredient)})";
+            ? Clean(m.Name)
+            : $"{Clean(m.Name)} ({Clean(m.ActiveIngredient)})";
 
     private static string Question(MedicationInput a, MedicationInput b) =>
         $"Есть ли клинически значимое взаимодействие между препаратами {Label(a)} и {Label(b)} ? " +
