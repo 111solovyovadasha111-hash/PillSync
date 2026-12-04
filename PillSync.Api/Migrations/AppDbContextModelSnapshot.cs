@@ -298,8 +298,23 @@ namespace PillSync.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("DosesPerDay")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Frequency")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Interval")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MealOffsetMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MealRelation")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Name")
                         .IsRequired()
