@@ -10,4 +10,9 @@ public class Medication
     public string DoseUnit { get; set; } = string.Empty;
     public DateTime StartDate { get; set; }
     public DateTime? EndDate { get; set; }
+    public FrequencyKind Frequency { get; set; } = FrequencyKind.Daily;
+    public int Interval { get; set; } = 1;
+    public int DosesPerDay { get; set; } = 1;
+    public MealRelation MealRelation { get; set; } = MealRelation.Unknown;
+    public int MealOffsetMinutes { get; set; }
 }
