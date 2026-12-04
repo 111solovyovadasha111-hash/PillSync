@@ -108,6 +108,9 @@ if (ai.UseSearch && (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhit
         "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true");
 
 builder.Services.AddMemoryCache();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 // YandexGPT: используется только для извлечения правила приёма относительно еды
 builder.Services.AddHttpClient<YandexFoundationModelsClient>((sp, http) =>

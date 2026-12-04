@@ -49,9 +49,8 @@ public class YandexGenSearchClient(
         try
         {
             using var doc = JsonDocument.Parse(raw);
-            var root = doc.RootElement;
-
-            if (Flag(root, "isAnswerRejected"))
+            var root = doc.RootElement.Clone();
+            if (ResponseObject(root) is not { } obj)
                 return new SearchAnswer(null, null);
 
             var content = ContentOf(root);
@@ -118,14 +117,11 @@ public class YandexGenSearchClient(
         {
             using var doc = JsonDocument.Parse(raw);
             var root = doc.RootElement;
-
             if (Flag(root, "isAnswerRejected") || Flag(root, "isBulletAnswer") || Flag(root, "isProblematicAnswer"))
                 return new PairEvidence(PairVerdict.Unclear, "Сервис не смог дать надёжный ответ.", null);
-
             var content = ContentOf(root);
             if (string.IsNullOrWhiteSpace(content))
                 return new PairEvidence(PairVerdict.Unclear, "Пустой ответ сервиса.", null);
-
             var (verdict, summary) = SearchAnswerParser.Classify(content);
             return new PairEvidence(verdict, summary, FirstUsedSource(root));
         }
@@ -135,27 +131,62 @@ public class YandexGenSearchClient(
         }
     }
 
-    private static bool Flag(JsonElement root, string name) =>
-        root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    // Корневой объект ответа, или null, если формата нет.
+    // Если корень массив, берём первый объект.
+    private static JsonElement? ResponseObject(JsonElement root)
+    {
+        if (root.ValueKind == JsonValueKind.Object)
+            return root;
 
-    private static string? ContentOf(JsonElement root) =>
-        root.TryGetProperty("message", out var m) && m.TryGetProperty("content", out var c)
-            ? c.GetString()
-            : null;
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var e in root.EnumerateArray())
+                if (e.ValueKind == JsonValueKind.Object)
+                    return e;
+        }
+
+        return null;
+    }
+
+    private static bool Flag(JsonElement root, string name)
+    {
+        if (ResponseObject(root) is not { } obj) return false;
+        return obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+    }
+
+    private static string? ContentOf(JsonElement root)
+    {
+        if (ResponseObject(root) is not { } obj) return null;
+        return obj.TryGetProperty("message", out var m)
+            && m.ValueKind == JsonValueKind.Object
+            && m.TryGetProperty("content", out var c)
+            && c.ValueKind == JsonValueKind.String
+                ? c.GetString()
+                : null;
+    }
 
     // первый источник, используемый в ответе
     private static string? FirstUsedSource(JsonElement root)
     {
-        if (!root.TryGetProperty("sources", out var sources) || sources.ValueKind != JsonValueKind.Array)
+        if (ResponseObject(root) is not { } obj) return null;
+        if (!obj.TryGetProperty("sources", out var sources)
+            || sources.ValueKind != JsonValueKind.Array)
             return null;
 
-        foreach (var item in sources.EnumerateArray())
+        string? fallback = null;
+        foreach (var s in sources.EnumerateArray())
         {
-            if (item.TryGetProperty("used", out var used) && used.ValueKind == JsonValueKind.True &&
-                item.TryGetProperty("url", out var url))
-                return url.GetString();
+            if (s.ValueKind != JsonValueKind.Object
+                || !s.TryGetProperty("url", out var u)
+                || u.ValueKind != JsonValueKind.String)
+                continue;
+
+            var url = u.GetString();
+            if (s.TryGetProperty("used", out var used) && used.ValueKind == JsonValueKind.True)
+                return url;
+            fallback ??= url;
         }
-        return null;
+        return fallback;
     }
 
 

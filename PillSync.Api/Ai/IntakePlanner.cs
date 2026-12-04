@@ -11,6 +11,10 @@ public static class IntakePlanner
     public const int InteractionGap = 120;  // минут между препаратами из одного взаимодействия
     public const int SameDrugGap = 30;  // минут между дозами одного препарата
     private const int Budget = 100_000;  // предел перебора
+    private const int MealWindow = 30; // минут до и после приёма пищи
+
+    private static bool InMealWindow(int minute, int[] meals) =>
+    meals.Any(meal => Math.Abs(minute - meal) < MealWindow);
 
     public sealed record Dose(string Medication, string Time, string Instruction);
     public sealed record Plan(IReadOnlyList<Dose> Doses, IReadOnlyList<string> AsNeeded, bool AllConstraintsMet);
@@ -121,6 +125,9 @@ public static class IntakePlanner
             MealRelation.Fasting => meals.Select(t =>
                 (Min: t - 30, Text: "натощак")).ToList(),
             MealRelation.Independent => Grid("независимо от еды"),
+            MealRelation.BeforeOrAfterMeal => Grid("до или после еды, не во время еды")
+                .Where(o => !InMealWindow(o.Min, meals))
+                .ToList(),
             _ => Grid("уточните, как принимать относительно еды"),
         };
 

@@ -5,18 +5,24 @@ using Microsoft.EntityFrameworkCore;
 using PillSync.Api.Ai;
 using PillSync.Api.Ai.Dto;
 using PillSync.Api.Data;
+using PillSync.Api.Models;
 
 namespace PillSync.Api.Controllers;
 
 [ApiController]
-[Authorize] 
+[Authorize]
 [Route("api/ai")]
 public class AiController(
     AppDbContext db,
     IYandexAiClient ai,
+    IGroundedSearchClient search,
+    IMealRelationResolver meals,
+    IWebHostEnvironment env,
     ILogger<AiController> log) : ControllerBase
 {
-    private const int MaxMedications = 20;
+    private const int MaxMedications = 6;
+
+    // ===== Основной эндпоинт =====
 
     [HttpPost("interaction-check")]
     [ProducesResponseType(typeof(InteractionCheckResult), StatusCodes.Status200OK)]
@@ -24,7 +30,6 @@ public class AiController(
         [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
     {
         var ids = request.MedicationIds?.Distinct().ToList() ?? [];
-
         if (ids.Count == 0)
             return BadRequest(new { error = "Передайте хотя бы один препарат." });
         if (ids.Count > MaxMedications)
@@ -45,8 +50,7 @@ public class AiController(
         if (meds.Count != ids.Count)
             return NotFound(new { error = "Один или несколько препаратов не найдены." });
 
-        var aiRequest = new InteractionCheckRequest(
-            meds.Select(m => new MedicationInput(m.Name, m.ActiveIngredient, m.Dose, m.DoseUnit)).ToList());
+        var aiRequest = new InteractionCheckRequest(meds.Select(ToInput).ToList());
 
         try
         {
@@ -61,87 +65,67 @@ public class AiController(
         }
     }
 
+    // ===== Тестовые эндпоинты (только Development) =====
 
-    //// тест на нейронку
-    [HttpPost("test-ai-direct")]
+    // POST api/ai/test/pair
+    // Тело: { "a": { ...MedicationInput }, "b": { ...MedicationInput } }
+    // Одна пара через Search API, без расписания
+    [HttpPost("test/pair")]
     [AllowAnonymous]
-    public async Task<IActionResult> TestAiDirect(CancellationToken ct)
+    public async Task<IActionResult> TestPair([FromBody] PairTestRequest request, CancellationToken ct)
     {
-        // Создаем тестовый запрос напрямую, без базы данных
-        var aiRequest = new InteractionCheckRequest(
-        [
-            new MedicationInput("Эликвис", "Апиксабан", "5", "мг"),
-            new MedicationInput("Кардиомагнил", "Ацетилсалициловая кислота + Магния гидроксид", "75", "мг"),
-            new MedicationInput("Клопидогрел", "Клопидогрел", "75", "мг"),
-            new MedicationInput("Кеторол экспресс", "Кеторолак", "10", "мг")
-        ]);
+        if (!env.IsDevelopment()) return NotFound();
+        if (request.A is null || request.B is null)
+            return BadRequest(new { error = "Укажите препараты a и b." });
 
-        try
-        {
-            // Напрямую дергаем YandexGPT через ваш клиент
-            var result = await ai.CheckInteractionsAsync(aiRequest, ct);
-            return Ok(result);
-        }
-        catch (AiUnavailableException ex)
-        {
-            log.LogWarning(ex, "AI check failed");
-            return StatusCode(StatusCodes.Status502BadGateway, new { error = ex.Message });
-        }
+        var evidence = await search.CheckPairAsync(request.A, request.B, ct);
+        return Ok(evidence);                                               
     }
 
-
-    // тестовый тест, существует только в debug сборке
-#if DEBUG
-    private static MedicationInput M(string name, string? inn, string dose = "1", string unit = "мг") =>
-        new(name, inn, dose, unit);
-
-    private static readonly Dictionary<string, MedicationInput[]> DevScenarios =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["pair"] = [M("Зокор", "Симвастатин", "20"), M("Клацид", "Кларитромицин", "500")],
-            ["none"] = [M("Парацетамол", "Парацетамол", "500"), M("Аскорбиновая кислота", "Аскорбиновая кислота", "500")],
-            ["one"] = [M("Аспирин", "Ацетилсалициловая кислота", "100")],
-            ["three"] = [M("Дигоксин", "Дигоксин", "0.25"), M("Кордарон", "Амиодарон", "200"), M("Омез", "Омепразол", "20")],
-            ["bleeding"] = [M("Эликвис", "Апиксабан", "5"),
-                       M("Кардиомагнил", "Ацетилсалициловая кислота + Магния гидроксид", "75"),
-                       M("Клопидогрел", "Клопидогрел", "75"),
-                       M("Кеторол экспресс", "Кеторолак", "10")],
-            ["warfarin"] = [M("Варфарин", "Варфарин", "5"), M("Трихопол", "Метронидазол", "500")],
-            ["serotonin"] = [M("Зивокс", "Линезолид", "600"), M("Золофт", "Сертралин", "50")],
-            ["tizanidine"] = [M("Сирдалуд", "Тизанидин", "4"), M("Ципролет", "Ципрофлоксацин", "500")],
-            ["colchicine"] = [M("Колхицин", "Колхицин", "1"), M("Клацид", "Кларитромицин", "500")],
-            ["lithium"] = [M("Литий карбонат", "Литий", "300"), M("Нурофен", "Ибупрофен", "400")],
-            ["unknown"] = [M("Блаблаол", null), M("Аспирин", "Ацетилсалициловая кислота", "100")],
-        };
-
-    [HttpGet("dev/test-ai")]
+    // POST api/ai/test/meal
+    // Тело: { ...MedicationInput }
+    // Правило приёма относительно еды: Search API + YandexGPT + проверка цитаты
+    [HttpPost("test/meal")]
     [AllowAnonymous]
-    public async Task<IActionResult> TestAi(
-        [FromQuery] string? scenario,
-        [FromServices] IWebHostEnvironment env,
-        CancellationToken ct,
-        [FromQuery] bool withIngredient = true)
+    public async Task<IActionResult> TestMeal([FromBody] MedicationInput inn, CancellationToken ct)
     {
         if (!env.IsDevelopment()) return NotFound();
 
-        if (scenario is null || !DevScenarios.TryGetValue(scenario, out var meds))
-            return BadRequest(new { error = "Неизвестный сценарий", scenarios = DevScenarios.Keys });
-
-        // Режим «только по названию»: убираем действующее вещество
-        var sent = withIngredient
-            ? meds
-            : meds.Select(m => m with { ActiveIngredient = null }).ToArray();
-
-        try
-        {
-            var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(sent), ct);
-            return Ok(new { scenario, withIngredient, sent, result });   // видно и что отправили, и что вернулось
-        }
-        catch (AiUnavailableException ex)
-        {
-            log.LogWarning(ex, "AI check failed");
-            return StatusCode(StatusCodes.Status502BadGateway, new { error = ex.Message });
-        }
+        var fact = await meals.ResolveAsync(inn, ct);                           // проверить сигнатуру
+        return Ok(fact);                                                        // MealFact
     }
-#endif
+
+    // POST api/ai/test/parse
+    // Разбор сохранённого текста ответа Search API, без сети
+    [HttpPost("test/parse")]
+    [AllowAnonymous]
+    public IActionResult TestParse([FromBody] TestParseRequest request)
+    {
+        if (!env.IsDevelopment()) return NotFound();
+
+        var (verdict, summary) = SearchAnswerParser.Classify(request.Raw);
+        return Ok(new { verdict, summary });
+    }
+
+    // POST api/ai/test/schedule
+    // Расписание только через IntakePlanner: без ИИ и без поиска
+    [HttpPost("test/schedule")]
+    [AllowAnonymous]
+    public IActionResult TestSchedule([FromBody] InteractionCheckRequest request)
+    {
+        if (!env.IsDevelopment()) return NotFound();
+
+        var plan = IntakePlanner.Build(request.Medications, [], null);  // проверить сигнатуру
+        return Ok(plan);                                                // Plan
+    }
+
+    // ===== Маппинг =====
+
+    private static MedicationInput ToInput(Medication m) =>
+        new(m.Name, m.ActiveIngredient, m.Dose, m.DoseUnit,
+            new IntakeSettings(m.Frequency, m.Interval, m.DosesPerDay,
+                               m.MealRelation, m.MealOffsetMinutes));   // проверить порядок и типы
 }
+
+public record TestParseRequest(string Raw);
+public record PairTestRequest(MedicationInput? A, MedicationInput? B);

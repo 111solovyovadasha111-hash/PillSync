@@ -10,11 +10,12 @@ public enum FrequencyKind
 }
 
 public enum MealRelation
-{ 
+{
     Unknown,
     Independent,
     WithMeal,
     BeforeMeal,
     AfterMeal,
-    Fasting
+    Fasting,
+    BeforeOrAfterMeal
 }
