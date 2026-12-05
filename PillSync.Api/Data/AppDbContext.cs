@@ -43,4 +43,7 @@ public class AppDbContext : IdentityDbContext<AppUser>
             .HasForeignKey(x => x.AnalysisId)
             .OnDelete(DeleteBehavior.Cascade);
     }
+
+    public DbSet<RegistrationCode> RegistrationCodeChallenges
+    => Set<RegistrationCode>();
 }
