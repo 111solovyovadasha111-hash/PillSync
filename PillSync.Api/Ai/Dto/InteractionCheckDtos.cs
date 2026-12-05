@@ -62,3 +62,14 @@ public record InteractionCheckResult(
             "Недостаточно данных для оценки совместимости. Проконсультируйтесь с врачом или фармацевтом."
     };
 }
+public record MealRuleRequest(int MedicationId);
+public record MealRuleResponse(
+    MealRelation Relation,
+    int OffsetMinutes,
+    string? SourceUrl,  // null, если значение задал пользователь
+    bool FromUser);   // true: значение пользователя, false: из инструкции
+
+public record InteractionsResponse(
+    CheckStatus Status,
+    IReadOnlyList<DrugInteraction> Interactions,
+    string? Message);

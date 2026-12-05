@@ -22,51 +22,105 @@ public class AiController(
 {
     private const int MaxMedications = 6;
 
-    // ===== Основной эндпоинт =====
-
-    [HttpPost("interaction-check")]
-    [ProducesResponseType(typeof(InteractionCheckResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CheckInteractions(
-        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
+    // общая загрузка, проверка и вызов ИИ для обоих методов.
+    // возвращает либо результат, либо готовый ответ с ошибкой.
+    private async Task<(InteractionCheckResult? Result, IActionResult? Error)> CheckByIdsAsync(
+        IReadOnlyList<int>? rawIds, CancellationToken ct)
     {
-        var ids = request.MedicationIds?.Distinct().ToList() ?? [];
+        var ids = rawIds?.Distinct().ToList() ?? [];
         if (ids.Count == 0)
-            return BadRequest(new { error = "Передайте хотя бы один препарат." });
+            return (null, BadRequest(new { error = "Передайте хотя бы один препарат." }));
         if (ids.Count > MaxMedications)
-            return BadRequest(new { error = $"Не больше {MaxMedications} препаратов за запрос." });
+            return (null, BadRequest(new { error = $"Не больше {MaxMedications} препаратов за запрос." }));
 
-        // UserId только из JWT, никогда из тела запроса
+        // UserId только из JWT
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId is null)
-            return Unauthorized();
+            return (null, Unauthorized());
 
-        // Фильтр по владельцу прямо в запросе
         var meds = await db.Medications
             .Where(m => m.UserId == userId && ids.Contains(m.Id))
             .AsNoTracking()
             .ToListAsync(ct);
 
-        // Чужой и несуществующий ID неотличимы: один и тот же ответ
+        // чужой и несуществующий id неотличимы
         if (meds.Count != ids.Count)
-            return NotFound(new { error = "Один или несколько препаратов не найдены." });
+            return (null, NotFound(new { error = "Один или несколько препаратов не найдены." }));
 
         var inputs = meds.Select(ToInput).ToList();
-
         foreach (var input in inputs)
             if (ValidateSettings(input) is { } err)
-                return BadRequest(new { error = err });
-        var aiRequest = new InteractionCheckRequest(meds.Select(ToInput).ToList());
+                return (null, BadRequest(new { error = err }));
 
         try
         {
-            var result = await ai.CheckInteractionsAsync(aiRequest, ct);
-            return Ok(result);
+            var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(inputs), ct);
+            return (result, null);
         }
         catch (AiUnavailableException ex)
         {
-            log.LogWarning(ex, "AI check failed");
+            log.LogWarning(ex, "AI interaction check failed");
+            return (null, StatusCode(StatusCodes.Status502BadGateway,
+                new { error = "Сервис проверки временно недоступен. Попробуйте позже." }));
+        }
+    }
+
+    // POST api/ai/interaction-schedule - взаимодействия + расписания
+    [HttpPost("interaction-schedule")]
+    [ProducesResponseType(typeof(InteractionCheckResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CheckInteractions(
+        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
+    {
+        var (result, error) = await CheckByIdsAsync(request.MedicationIds, ct);
+        if (error is not null) return error;
+        return Ok(result);
+    }
+
+    // POST api/ai/interactions - только взаимодейсивия
+    [HttpPost("interactions")]
+    [ProducesResponseType(typeof(InteractionsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetInteractions(
+        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
+    {
+        var (result, error) = await CheckByIdsAsync(request.MedicationIds, ct);
+        if (error is not null) return error;
+        return Ok(new InteractionsResponse(result!.Status, result.Interactions, result.Message));
+    }
+
+    // POST api/ai/meal-rule
+    // Тело: { "medicationId": 5 }
+    // Сначала значение пользователя, потом поиск и извлечение правила
+    [HttpPost("meal-rule")]
+    [ProducesResponseType(typeof(MealRuleResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMealRule([FromBody] MealRuleRequest request, CancellationToken ct)
+    {
+        // UserId только из JWT
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null)
+            return Unauthorized();
+
+        var med = await db.Medications
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == request.MedicationId && m.UserId == userId, ct);
+
+        // Чужой и несуществующий id неотличимы
+        if (med is null)
+            return NotFound(new { error = "Препарат не найден." });
+
+        // правило, которое пользователь задал сам, важнее справочного. Поиск не запускаем
+        if (med.MealRelation != MealRelation.Unknown)
+            return Ok(new MealRuleResponse(med.MealRelation, med.MealOffsetMinutes, null, FromUser: true));
+
+        try
+        {
+            var fact = await meals.ResolveAsync(ToInput(med), ct);
+            return Ok(new MealRuleResponse(fact.Relation, fact.OffsetMinutes, fact.SourceUrl, FromUser: false));
+        }
+        catch (AiUnavailableException ex)
+        {
+            log.LogWarning(ex, "Meal rule lookup failed");
             return StatusCode(StatusCodes.Status502BadGateway,
-                new { error = "Сервис проверки временно недоступен. Попробуйте позже." });
+                new { error = "Сервис временно недоступен. Попробуйте позже." });
         }
     }
 
