@@ -42,8 +42,25 @@ public class AppDbContext : IdentityDbContext<AppUser>
             .WithMany()
             .HasForeignKey(x => x.AnalysisId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // настройка отправки регистр кода
+        builder.Entity<RegistrationCode>(entity =>
+        {
+            entity.Property(x => x.NormalizedEmail)
+                .HasMaxLength(256)
+                .IsRequired();
+
+            entity.Property(x => x.CodeHash)
+                .HasMaxLength(512)
+                .IsRequired();
+
+            entity.HasIndex(x => x.NormalizedEmail)
+                .IsUnique();
+        });
     }
 
     public DbSet<RegistrationCode> RegistrationCodeChallenges
     => Set<RegistrationCode>();
+
+
 }
