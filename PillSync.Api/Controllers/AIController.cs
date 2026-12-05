@@ -50,6 +50,11 @@ public class AiController(
         if (meds.Count != ids.Count)
             return NotFound(new { error = "Один или несколько препаратов не найдены." });
 
+        var inputs = meds.Select(ToInput).ToList();
+
+        foreach (var input in inputs)
+            if (ValidateSettings(input) is { } err)
+                return BadRequest(new { error = err });
         var aiRequest = new InteractionCheckRequest(meds.Select(ToInput).ToList());
 
         try
@@ -111,12 +116,17 @@ public class AiController(
     // Расписание только через IntakePlanner: без ИИ и без поиска
     [HttpPost("test/schedule")]
     [AllowAnonymous]
-    public IActionResult TestSchedule([FromBody] InteractionCheckRequest request)
+    public IActionResult TestSchedule([FromBody] List<MedicationInput> medications)
     {
         if (!env.IsDevelopment()) return NotFound();
+        if (medications is null || medications.Count == 0)
+            return BadRequest(new { error = "Передайте хотя бы один препарат." });
 
-        var plan = IntakePlanner.Build(request.Medications, [], null);  // проверить сигнатуру
-        return Ok(plan);                                                // Plan
+        foreach (var m in medications)
+            if (ValidateSettings(m) is { } err)
+                return BadRequest(new { error = err });
+
+        return Ok(IntakePlanner.Build(medications, [], null));
     }
 
     // ===== Маппинг =====
@@ -125,7 +135,19 @@ public class AiController(
         new(m.Name, m.ActiveIngredient, m.Dose, m.DoseUnit,
             new IntakeSettings(m.Frequency, m.Interval, m.DosesPerDay,
                                m.MealRelation, m.MealOffsetMinutes));   // проверить порядок и типы
+    private static string? ValidateSettings(MedicationInput m)
+    {
+        if (m.Intake is null) return null;   // планировщик подставит IntakeSettings.Default
+        if (m.Intake.DosesPerDay is < 1 or > 4)
+            return $"Приёмов в день: от 1 до 4, передано {m.Intake.DosesPerDay}.";
+        if (m.Intake.OffsetMinutes is < 0 or > 240)
+            return "Смещение относительно еды: от 0 до 240 минут.";
+        return null;
+    }
+
 }
+
 
 public record TestParseRequest(string Raw);
 public record PairTestRequest(MedicationInput? A, MedicationInput? B);
+
