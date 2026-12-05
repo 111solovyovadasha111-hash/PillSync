@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +5,8 @@ using PillSync.Api.Ai;
 using PillSync.Api.Ai.Dto;
 using PillSync.Api.Data;
 using PillSync.Api.Models;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace PillSync.Api.Controllers;
 
@@ -17,58 +18,162 @@ public class AiController(
     IYandexAiClient ai,
     IGroundedSearchClient search,
     IMealRelationResolver meals,
+    IProductCheckService products,
     IWebHostEnvironment env,
     ILogger<AiController> log) : ControllerBase
 {
     private const int MaxMedications = 6;
+    private static readonly Regex ProductPattern = new(@"^[\p{L}\p{N} \-,.()]{2,100}$");
 
-    // ===== Основной эндпоинт =====
-
-    [HttpPost("interaction-check")]
-    [ProducesResponseType(typeof(InteractionCheckResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CheckInteractions(
-        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
+    // общая загрузка, проверка и вызов ИИ для обоих методов.
+    // возвращает либо результат, либо готовый ответ с ошибкой.
+    // загрузка препаратов текущего пользователя по id с проверкой владельца
+    private async Task<(List<Medication>? Meds, IActionResult? Error)> LoadOwnedAsync(
+        IReadOnlyList<int>? rawIds, CancellationToken ct)
     {
-        var ids = request.MedicationIds?.Distinct().ToList() ?? [];
+        var ids = rawIds?.Distinct().ToList() ?? [];
         if (ids.Count == 0)
-            return BadRequest(new { error = "Передайте хотя бы один препарат." });
+            return (null, BadRequest(new { error = "Передайте хотя бы один препарат." }));
         if (ids.Count > MaxMedications)
-            return BadRequest(new { error = $"Не больше {MaxMedications} препаратов за запрос." });
+            return (null, BadRequest(new { error = $"Не больше {MaxMedications} препаратов за запрос." }));
 
-        // UserId только из JWT, никогда из тела запроса
+        // UserId только из JWT
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId is null)
-            return Unauthorized();
+            return (null, Unauthorized());
 
-        // Фильтр по владельцу прямо в запросе
         var meds = await db.Medications
             .Where(m => m.UserId == userId && ids.Contains(m.Id))
             .AsNoTracking()
             .ToListAsync(ct);
 
-        // Чужой и несуществующий ID неотличимы: один и тот же ответ
+        // чужой и несуществующий id неотличимы
         if (meds.Count != ids.Count)
-            return NotFound(new { error = "Один или несколько препаратов не найдены." });
+            return (null, NotFound(new { error = "Один или несколько препаратов не найдены." }));
 
-        var inputs = meds.Select(ToInput).ToList();
+        return (meds, null);
+    }
 
+    private async Task<(InteractionCheckResult? Result, IActionResult? Error)> CheckByIdsAsync(
+        IReadOnlyList<int>? rawIds, CancellationToken ct)
+    {
+        var (meds, error) = await LoadOwnedAsync(rawIds, ct);
+        if (error is not null) return (null, error);
+
+        var inputs = meds!.Select(ToInput).ToList();
         foreach (var input in inputs)
             if (ValidateSettings(input) is { } err)
-                return BadRequest(new { error = err });
-        var aiRequest = new InteractionCheckRequest(meds.Select(ToInput).ToList());
+                return (null, BadRequest(new { error = err }));
 
         try
         {
-            var result = await ai.CheckInteractionsAsync(aiRequest, ct);
-            return Ok(result);
+            var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(inputs), ct);
+            return (result, null);
         }
         catch (AiUnavailableException ex)
         {
-            log.LogWarning(ex, "AI check failed");
+            log.LogWarning(ex, "AI interaction check failed");
+            return (null, StatusCode(StatusCodes.Status502BadGateway,
+                new { error = "Сервис проверки временно недоступен. Попробуйте позже." }));
+        }
+    }
+
+    // POST api/ai/interaction-schedule - взаимодействия + расписания
+    [HttpPost("interaction-schedule")]
+    [ProducesResponseType(typeof(InteractionCheckResult), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CheckInteractions(
+        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
+    {
+        var (result, error) = await CheckByIdsAsync(request.MedicationIds, ct);
+        if (error is not null) return error;
+        return Ok(result);
+    }
+
+    // POST api/ai/interactions - только взаимодейсивия
+    [HttpPost("interactions")]
+    [ProducesResponseType(typeof(InteractionsResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetInteractions(
+        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
+    {
+        var (result, error) = await CheckByIdsAsync(request.MedicationIds, ct);
+        if (error is not null) return error;
+        return Ok(new InteractionsResponse(result!.Status, result.Interactions, result.Message));
+    }
+
+    // POST api/ai/meal-rule
+    // Тело: { "medicationId": 5 }
+    // Сначала значение пользователя, потом поиск и извлечение правила
+    [HttpPost("meal-rule")]
+    [ProducesResponseType(typeof(MealRuleResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMealRule([FromBody] MealRuleRequest request, CancellationToken ct)
+    {
+        // UserId только из JWT
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userId is null)
+            return Unauthorized();
+
+        var med = await db.Medications
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == request.MedicationId && m.UserId == userId, ct);
+
+        // Чужой и несуществующий id неотличимы
+        if (med is null)
+            return NotFound(new { error = "Препарат не найден." });
+
+        // правило, которое пользователь задал сам, важнее справочного. Поиск не запускаем
+        if (med.MealRelation != MealRelation.Unknown)
+            return Ok(new MealRuleResponse(med.MealRelation, med.MealOffsetMinutes, null, FromUser: true));
+
+        try
+        {
+            var fact = await meals.ResolveAsync(ToInput(med), ct);
+            return Ok(new MealRuleResponse(fact.Relation, fact.OffsetMinutes, fact.SourceUrl, FromUser: false));
+        }
+        catch (AiUnavailableException ex)
+        {
+            log.LogWarning(ex, "Meal rule lookup failed");
+            return StatusCode(StatusCodes.Status502BadGateway,
+                new { error = "Сервис временно недоступен. Попробуйте позже." });
+        }
+    }
+
+    // POST api/ai/product-check
+    // Тело: { "medicationIds": [1, 2], "product": "алкоголь" }
+    // Можно ли принимать продукт с этими препаратами
+    [HttpPost("product-check")]
+    [ProducesResponseType(typeof(ProductCheckResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> CheckProduct([FromBody] ProductCheckRequest request, CancellationToken ct)
+    {
+        var product = request.Product?.Trim() ?? "";
+        if (!ProductPattern.IsMatch(product))
+            return BadRequest(new { error = "Укажите продукт: от 2 до 100 букв, цифр и знаков препинания." });
+
+        var (meds, error) = await LoadOwnedAsync(request.MedicationIds, ct);
+        if (error is not null) return error;
+
+        try
+        {
+            var inputs = meds!.Select(ToInput).ToList();
+            var result = await products.CheckAsync(product, inputs, ct);
+            return Ok(new ProductCheckResponse(
+                result.Verdict, product, result.Findings, MessageFor(result.Verdict),
+                InteractionCheckResult.DisclaimerText));
+        }
+        catch (AiUnavailableException ex)
+        {
+            log.LogWarning(ex, "Product check failed");
             return StatusCode(StatusCodes.Status502BadGateway,
                 new { error = "Сервис проверки временно недоступен. Попробуйте позже." });
         }
     }
+
+    private static string MessageFor(ProductVerdict v) => v switch
+    {
+        ProductVerdict.Forbidden => "По инструкции сочетание противопоказано. Не принимайте вместе, пока не обсудите с врачом.",
+        ProductVerdict.Limited => "Есть ограничения. Уточните условия у врача или фармацевта.",
+        ProductVerdict.Allowed => "В инструкции прямо разрешено. Это не гарантия безопасности.",
+        _ => "Не удалось подтвердить по инструкции. Это не значит, что можно."
+    };
 
     // ===== Тестовые эндпоинты (только Development) =====
 
