@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -7,8 +8,10 @@ using Microsoft.OpenApi.Models;
 using PillSync.Api.Ai;
 using PillSync.Api.Data;
 using PillSync.Api.Models;
+using PillSync.Api.Services;
 using System.Net.Http.Headers;
 using System.Text;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +26,8 @@ builder.Services.AddIdentityCore<AppUser>(options =>
         options.Password.RequireUppercase = false;
         options.Password.RequireNonAlphanumeric = false;
         options.Password.RequiredLength = 6;
+
+        options.User.RequireUniqueEmail = true;
     })
     .AddEntityFrameworkStores<AppDbContext>();
 
@@ -146,6 +151,15 @@ builder.Services.AddScoped<IYandexAiClient>(sp =>
     }
     return sp.GetRequiredService<MockYandexAiClient>();
 });
+
+builder.Services.AddScoped<
+    IPasswordHasher<RegistrationCode>,
+    PasswordHasher<RegistrationCode>>();
+
+builder.Services.Configure<SmtpOptions>(
+    builder.Configuration.GetSection("Smtp"));
+
+builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
 var app = builder.Build();
 

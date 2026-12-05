@@ -1,10 +1,16 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using PillSync.Api.Data;
 using PillSync.Api.Models;
 using PillSync.Api.Models.Dtos;
+using PillSync.Api.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace PillSync.Api.Controllers;
@@ -15,50 +21,183 @@ public class AuthController : ControllerBase
 {
     private readonly UserManager<AppUser> _userManager;
     private readonly IConfiguration _configuration;
+    private readonly AppDbContext _context;
+    private readonly IEmailSender _emailSender;
+    private readonly IPasswordHasher<RegistrationCode> _codeHasher;
+    private readonly ILogger<AuthController> _logger;
 
-    // Внедряем UserManager (для работы с пользователями) и конфигурацию (для ключа JWT)
-    public AuthController(UserManager<AppUser> userManager, IConfiguration configuration)
+    public AuthController(
+        UserManager<AppUser> userManager,
+        IConfiguration configuration,
+        AppDbContext context,
+        IEmailSender emailSender,
+        IPasswordHasher<RegistrationCode> codeHasher,
+        ILogger<AuthController> logger)
     {
         _userManager = userManager;
         _configuration = configuration;
+        _context = context;
+        _emailSender = emailSender;
+        _codeHasher = codeHasher;
+        _logger = logger;
+    }
+
+    [HttpPost("send-registration-code")]
+    public async Task<IActionResult> SendRegistrationCode(
+        [FromBody] SendRegistrationCodeDto dto)
+    {
+        var email = dto.Email.Trim();
+        var normalizedEmail = email.ToUpperInvariant();
+
+        // Не раскрываем, зарегистрирован ли такой адрес.
+        if (await _userManager.FindByEmailAsync(email) is not null)
+        {
+            return Ok(new
+            {
+                Message = "Если адрес можно использовать для регистрации, код отправлен."
+            });
+        }
+
+        var now = DateTime.UtcNow;
+
+        var challenge = await _context.RegistrationCodeChallenges
+            .SingleOrDefaultAsync(x => x.NormalizedEmail == normalizedEmail);
+
+        if (challenge is not null &&
+            now - challenge.LastSentAtUtc < TimeSpan.FromSeconds(60))
+        {
+            return StatusCode(429, "Подождите минуту перед повторной отправкой кода.");
+        }
+
+        var code = RandomNumberGenerator
+            .GetInt32(0, 100_000)
+            .ToString("D5");
+
+        if (challenge is null)
+        {
+            challenge = new RegistrationCode
+            {
+                NormalizedEmail = normalizedEmail
+            };
+
+            _context.RegistrationCodeChallenges.Add(challenge);
+        }
+
+        challenge.CodeHash = _codeHasher.HashPassword(challenge, code);
+        challenge.CreatedAtUtc = now;
+        challenge.LastSentAtUtc = now;
+        challenge.ExpiresAtUtc = now.AddMinutes(10);
+        challenge.FailedAttempts = 0;
+        challenge.IsUsed = false;
+
+        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _emailSender.SendRegistrationCodeAsync(email, code);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Не удалось отправить код регистрации по email.");
+
+            _context.RegistrationCodeChallenges.Remove(challenge);
+            await _context.SaveChangesAsync();
+
+            return StatusCode(503, "Не удалось отправить письмо. Попробуйте позже.");
+        }
+
+        return Ok(new
+        {
+            Message = "Если адрес можно использовать для регистрации, код отправлен."
+        });
     }
 
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterDto dto)
     {
-        if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Password))
-            return BadRequest("Email и пароль обязательны.");
+        var email = dto.Email.Trim();
+        var normalizedEmail = email.ToUpperInvariant();
 
-        var user = new AppUser { UserName = dto.Email, Email = dto.Email };
-        
-        // Identity сам хеширует пароль!
+        var challenge = await _context.RegistrationCodeChallenges
+            .SingleOrDefaultAsync(x => x.NormalizedEmail == normalizedEmail);
+
+        if (challenge is null ||
+            challenge.IsUsed ||
+            challenge.ExpiresAtUtc <= DateTime.UtcNow)
+        {
+            return BadRequest("Код не найден или истёк. Запросите новый.");
+        }
+
+        if (challenge.FailedAttempts >= 5)
+        {
+            return BadRequest("Превышено число попыток. Запросите новый код.");
+        }
+
+        var verification = _codeHasher.VerifyHashedPassword(
+            challenge,
+            challenge.CodeHash,
+            dto.Code);
+
+        if (verification == PasswordVerificationResult.Failed)
+        {
+            challenge.FailedAttempts++;
+
+            if (challenge.FailedAttempts >= 5)
+            {
+                challenge.IsUsed = true;
+            }
+
+            await _context.SaveChangesAsync();
+            return BadRequest("Неверный код.");
+        }
+
+        if (await _userManager.FindByEmailAsync(email) is not null)
+        {
+            return Conflict("Для этой почты уже есть аккаунт.");
+        }
+
+        var user = new AppUser
+        {
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true
+        };
+
         var result = await _userManager.CreateAsync(user, dto.Password);
 
         if (!result.Succeeded)
         {
-            // Если пароль слишком короткий или почта занята, вернем ошибки
             return BadRequest(result.Errors);
         }
 
-        return Ok(new { Message = "Пользователь успешно зарегистрирован!" });
+        _context.RegistrationCodeChallenges.Remove(challenge);
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            Message = "Пользователь успешно зарегистрирован. Теперь войдите."
+        });
     }
 
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
-        // Ищем пользователя по email
         var user = await _userManager.FindByEmailAsync(dto.Email);
+
         if (user == null)
+        {
             return Unauthorized("Неверный email или пароль.");
+        }
 
-        // Проверяем пароль (Identity сравнит введенный пароль с хешем в базе)
-        var isPasswordValid = await _userManager.CheckPasswordAsync(user, dto.Password);
+        var isPasswordValid =
+            await _userManager.CheckPasswordAsync(user, dto.Password);
+
         if (!isPasswordValid)
+        {
             return Unauthorized("Неверный email или пароль.");
+        }
 
-        // Генерируем JWT-токен
         var token = GenerateJwtToken(user);
-
         return Ok(new { Token = token });
     }
 
