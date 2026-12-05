@@ -278,6 +278,50 @@ namespace PillSync.Api.Migrations
                     b.ToTable("LabMeasurements");
                 });
 
+            modelBuilder.Entity("PillSync.Api.Models.MealRuleCache", b =>
+                {
+                    b.Property<string>("ActiveIngredient")
+                        .HasColumnType("text")
+                        .HasColumnName("active_ingredient");
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<int>("OffsetMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("offset_minutes");
+
+                    b.Property<string>("ParserVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("parser_version");
+
+                    b.Property<string>("Relation")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("relation");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("source_url");
+
+                    b.HasKey("ActiveIngredient");
+
+                    b.ToTable("meal_rule_cache", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_meal_rule_cache_offset_minutes", "\"offset_minutes\" BETWEEN 0 AND 240");
+
+                            t.HasCheckConstraint("ck_meal_rule_cache_relation", "\"relation\" IN ('WithMeal', 'BeforeMeal', 'AfterMeal', 'Fasting', 'Independent', 'BeforeOrAfterMeal', 'Unknown')");
+                        });
+                });
+
             modelBuilder.Entity("PillSync.Api.Models.Medication", b =>
                 {
                     b.Property<int>("Id")
@@ -331,6 +375,49 @@ namespace PillSync.Api.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Medications");
+                });
+
+            modelBuilder.Entity("PillSync.Api.Models.PairInteractionCache", b =>
+                {
+                    b.Property<string>("PairKey")
+                        .HasColumnType("text")
+                        .HasColumnName("pair_key");
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("ParserVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("parser_version");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("source_url");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Verdict")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("verdict");
+
+                    b.HasKey("PairKey");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_pair_interaction_cache_expires_at");
+
+                    b.ToTable("pair_interaction_cache", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pair_interaction_cache_verdict", "\"verdict\" IN ('Contraindicated', 'Caution', 'NotFound')");
+                        });
                 });
 
             modelBuilder.Entity("PillSync.Api.Models.RegistrationCode", b =>
