@@ -122,7 +122,7 @@ builder.Services.AddHttpClient<YandexFoundationModelsClient>((sp, http) =>
     http.DefaultRequestHeaders.Add("x-folder-id", o.FolderId);
 });
 builder.Services.AddScoped<ILlmCompletion>(sp => sp.GetRequiredService<YandexFoundationModelsClient>());
-
+builder.Services.AddScoped<IProductCheckService, ProductCheckService>();
 // Search API для проверки пар препаратов
 builder.Services.AddHttpClient<IGroundedSearchClient, YandexGenSearchClient>((sp, http) =>
 {

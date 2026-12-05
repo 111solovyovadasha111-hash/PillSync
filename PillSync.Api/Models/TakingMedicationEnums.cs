@@ -1,4 +1,6 @@
-﻿namespace PillSync.Api.Models;
+﻿using System.Text.Json.Serialization;
+
+namespace PillSync.Api.Models;
 
 public enum FrequencyKind
 {
@@ -18,4 +20,13 @@ public enum MealRelation
     AfterMeal,
     Fasting,
     BeforeOrAfterMeal
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ProductVerdict
+{ 
+    Unknown = 0,
+    Allowed = 1, 
+    Limited = 2, 
+    Forbidden = 3
 }

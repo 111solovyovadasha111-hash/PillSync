@@ -73,3 +73,12 @@ public record InteractionsResponse(
     CheckStatus Status,
     IReadOnlyList<DrugInteraction> Interactions,
     string? Message);
+
+public record ProductCheckRequest(IReadOnlyList<int>? MedicationIds, string? Product);
+
+public record ProductCheckResponse(
+    ProductVerdict Verdict,                       // итог по всем препаратам
+    string Product,
+    IReadOnlyList<ProductFinding> Findings,       // вердикт по каждому препарату, с цитатой и ссылкой
+    string Message,
+    string Disclaimer);

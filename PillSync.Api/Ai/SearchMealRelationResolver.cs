@@ -86,11 +86,11 @@ Unknown — текст не даёт однозначного правила.
 
             // Цитата обязана дословно встречаться в тексте поиска
             if (evidence.Length < 5 ||
-                !NormalizeForMatch(sourceText).Contains(NormalizeForMatch(evidence), StringComparison.OrdinalIgnoreCase))
+                !TextMatch.Normalize(sourceText).Contains(TextMatch.Normalize(evidence), StringComparison.OrdinalIgnoreCase))
                 return Reject("evidence");
 
             // Личность препарата подтверждена: вещество есть в ответе или в адресе инструкции
-            if (!IdentityConfirmed(sourceText, source, ingredient))
+            if (!TextMatch.IdentityConfirmed(sourceText, source, ingredient))
                 return Reject("identity");
 
             if (offset is < 0 or > 240) return Reject("offset");
@@ -125,68 +125,6 @@ Unknown — текст не даёт однозначного правила.
     {
         Console.WriteLine($"[MealRule] Unknown: {code}");
         return new MealFact(MealRelation.Unknown, 0, null);
-    }
-
-    private static string NormalizeForMatch(string s)
-    {
-        var t = s.Replace("**", "")
-                 .Replace("\u00AD", "")          // мягкий перенос удаляем
-                 .Replace('\u00A0', ' ')         // неразрывный пробел
-                 .Replace('«', '"').Replace('»', '"')
-                 .Replace('“', '"').Replace('”', '"').Replace('„', '"')
-                 .Replace('’', '\'').Replace('‘', '\'');
-        return Regex.Replace(t, @"\s+", " ").Trim();
-    }
-
-    private static readonly Dictionary<char, string> Translit = new()
-    {
-        ['а'] = "a",
-        ['б'] = "b",
-        ['в'] = "v",
-        ['г'] = "g",
-        ['д'] = "d",
-        ['е'] = "e",
-        ['ё'] = "e",
-        ['ж'] = "zh",
-        ['з'] = "z",
-        ['и'] = "i",
-        ['й'] = "y",
-        ['к'] = "k",
-        ['л'] = "l",
-        ['м'] = "m",
-        ['н'] = "n",
-        ['о'] = "o",
-        ['п'] = "p",
-        ['р'] = "r",
-        ['с'] = "s",
-        ['т'] = "t",
-        ['у'] = "u",
-        ['ф'] = "f",
-        ['х'] = "h",
-        ['ц'] = "ts",
-        ['ч'] = "ch",
-        ['ш'] = "sh",
-        ['щ'] = "sh",
-        ['ы'] = "y",
-        ['э'] = "e",
-        ['ю'] = "yu",
-        ['я'] = "ya",
-        ['ь'] = "",
-        ['ъ'] = ""
-    };
-
-    // Личность подтверждена, если основа вещества есть в адресе инструкции
-    // или основа по-русски есть в тексте ответа. Ложный отказ безопасен: станет Unknown.
-    private static bool IdentityConfirmed(string answerText, string? sourceUrl, string ingredient)
-    {
-        var ru = ingredient.Trim().ToLowerInvariant();
-        if (ru.Length >= 5 && answerText.ToLowerInvariant().Contains(ru[..5], StringComparison.Ordinal))
-            return true;
-
-        if (sourceUrl is null) return false;
-        var lat = string.Concat(ru.Select(c => Translit.TryGetValue(c, out var l) ? l : c.ToString()));
-        if (lat.Length < 4) return false;
-        return sourceUrl.ToLowerInvariant().Contains(lat[..4], StringComparison.Ordinal);
     }
 
 }
