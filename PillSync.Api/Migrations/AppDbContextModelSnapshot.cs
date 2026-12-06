@@ -495,6 +495,49 @@ namespace PillSync.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PillSync.Api.Models.ProductInteractionCache", b =>
+                {
+                    b.Property<string>("ProductKey")
+                        .HasColumnType("text")
+                        .HasColumnName("product_key");
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<string>("Evidence")
+                        .HasColumnType("text")
+                        .HasColumnName("evidence");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("ParserVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("parser_version");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("source_url");
+
+                    b.Property<string>("Verdict")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("verdict");
+
+                    b.HasKey("ProductKey");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_product_interaction_cache_expires_at");
+
+                    b.ToTable("product_interaction_cache", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_product_interaction_cache_verdict", "\"verdict\" IN ('Forbidden', 'Limited', 'Allowed')");
+                        });
+                });
+
             modelBuilder.Entity("PillSync.Api.Models.RegistrationCode", b =>
                 {
                     b.Property<int>("Id")

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PillSync.Api.Models;
+using System.Reflection.Emit;
 
 namespace PillSync.Api.Data;
 
@@ -22,6 +23,9 @@ public class AppDbContext : IdentityDbContext<AppUser>
 
     public DbSet<MealRuleCache> MealRuleCaches => Set<MealRuleCache>();
 
+    public DbSet<ProductInteractionCache> ProductInteractionCaches => Set<ProductInteractionCache>();
+
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         //����������� ������� Identity.
@@ -40,7 +44,8 @@ public class AppDbContext : IdentityDbContext<AppUser>
                 .HasColumnType("time without time zone[]")
                 .HasDefaultValueSql("'{}'::time without time zone[]");
         });
-        
+
+
         // Настройка событий приёма
         builder.Entity<DoseEvent>(entity =>
         {
@@ -203,10 +208,56 @@ public class AppDbContext : IdentityDbContext<AppUser>
                 .HasColumnType("timestamp with time zone")
                 .IsRequired();
         });
+
+        builder.Entity<ProductInteractionCache>(e =>
+        {
+            e.ToTable("product_interaction_cache", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_product_interaction_cache_verdict",
+                    "\"verdict\" IN ('Forbidden', 'Limited', 'Allowed')");
+            });
+
+            e.HasKey(x => x.ProductKey);
+
+            e.Property(x => x.ProductKey)
+                .HasColumnName("product_key")
+                .HasColumnType("text")
+                .IsRequired();
+
+            e.Property(x => x.Verdict)
+                .HasColumnName("verdict")
+                .HasColumnType("text")
+                .IsRequired();
+
+            e.Property(x => x.Evidence)
+                .HasColumnName("evidence")
+                .HasColumnType("text");
+
+            e.Property(x => x.SourceUrl)
+                .HasColumnName("source_url")
+                .HasColumnType("text");
+
+            e.Property(x => x.ParserVersion)
+                .HasColumnName("parser_version")
+                .HasColumnType("text")
+                .IsRequired();
+
+            e.Property(x => x.CheckedAt)
+                .HasColumnName("checked_at")
+                .HasColumnType("timestamp with time zone")
+                .IsRequired();
+
+            e.Property(x => x.ExpiresAt)
+                .HasColumnName("expires_at")
+                .HasColumnType("timestamp with time zone")
+                .IsRequired();
+
+            e.HasIndex(x => x.ExpiresAt)
+                .HasDatabaseName("ix_product_interaction_cache_expires_at");
+        });
     }
 
     public DbSet<RegistrationCode> RegistrationCodeChallenges
     => Set<RegistrationCode>();
-
-
 }

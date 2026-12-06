@@ -11,13 +11,14 @@ using PillSync.Api.Models;
 using PillSync.Api.Services;
 using System.Net.Http.Headers;
 using System.Text;
-using PillSync.Api.Data.Cache;
 
 
 var builder = WebApplication.CreateBuilder(args);
 
 // 1. Контроллеры
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 // 2. Identity
 builder.Services.AddIdentityCore<AppUser>(options =>
@@ -34,15 +35,8 @@ builder.Services.AddIdentityCore<AppUser>(options =>
 
 builder.Services.AddEndpointsApiExplorer();
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-{
-    options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection"));
-
-    // Вот эта строчка отключает блокирующую ошибку EF Core 9:
-    options.ConfigureWarnings(w =>
-        w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
-});
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // 3. Swagger
 builder.Services.AddSwaggerGen(options =>
@@ -120,12 +114,9 @@ if (ai.UseSearch && (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhit
         "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true");
 
 builder.Services.AddMemoryCache();
-builder.Services.AddScoped<IPairInteractionCache, PairInteractionCache>();
-builder.Services.AddScoped<IMealRuleCache, MealRuleCache>();
+builder.Services.AddScoped<IPairInteractionCache, PairInteractionCacheRepository>();
+builder.Services.AddScoped<IMealRuleCache, MealRuleCacheRepository>();
 builder.Services.AddScoped<IProductInteractionCache, ProductInteractionCacheRepository>();
-builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
-        new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 // YandexGPT: используется только для извлечения правила приёма относительно еды
 builder.Services.AddHttpClient<YandexFoundationModelsClient>((sp, http) =>
