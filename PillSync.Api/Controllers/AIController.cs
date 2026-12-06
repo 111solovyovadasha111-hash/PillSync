@@ -55,40 +55,6 @@ public class AiController(
         return (meds, null);
     }
 
-    private async Task<(InteractionCheckResult? Result, IActionResult? Error)> CheckByIdsAsync(
-        IReadOnlyList<int>? rawIds, CancellationToken ct)
-    {
-        var (meds, error) = await LoadOwnedAsync(rawIds, ct);
-        if (error is not null) return (null, error);
-
-        var inputs = meds!.Select(ToInput).ToList();
-        foreach (var input in inputs)
-            if (ValidateSettings(input) is { } err)
-                return (null, BadRequest(new { error = err }));
-
-        try
-        {
-            var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(inputs), ct);
-            return (result, null);
-        }
-        catch (AiUnavailableException ex)
-        {
-            log.LogWarning(ex, "AI interaction check failed");
-            return (null, StatusCode(StatusCodes.Status502BadGateway,
-                new { error = "Сервис проверки временно недоступен. Попробуйте позже." }));
-        }
-    }
-
-    // POST api/ai/interaction-schedule - взаимодействия + расписания
-    [HttpPost("interaction-schedule")]
-    [ProducesResponseType(typeof(InteractionCheckResult), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CheckInteractions(
-        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
-    {
-        var (result, error) = await CheckByIdsAsync(request.MedicationIds, ct);
-        if (error is not null) return error;
-        return Ok(result);
-    }
 
     // POST api/ai/interactions - только взаимодейсивия
     [HttpPost("interactions")]
@@ -96,48 +62,80 @@ public class AiController(
     public async Task<IActionResult> GetInteractions(
         [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
     {
-        var (result, error) = await CheckByIdsAsync(request.MedicationIds, ct);
+        var (meds, error) = await LoadOwnedAsync(request.MedicationIds, ct);
         if (error is not null) return error;
-        return Ok(new InteractionsResponse(result!.Status, result.Interactions, result.Message));
-    }
-
-    // POST api/ai/meal-rule
-    // Тело: { "medicationId": 5 }
-    // Сначала значение пользователя, потом поиск и извлечение правила
-    [HttpPost("meal-rule")]
-    [ProducesResponseType(typeof(MealRuleResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetMealRule([FromBody] MealRuleRequest request, CancellationToken ct)
-    {
-        // UserId только из JWT
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId is null)
-            return Unauthorized();
-
-        var med = await db.Medications
-            .AsNoTracking()
-            .FirstOrDefaultAsync(m => m.Id == request.MedicationId && m.UserId == userId, ct);
-
-        // Чужой и несуществующий id неотличимы
-        if (med is null)
-            return NotFound(new { error = "Препарат не найден." });
-
-        // правило, которое пользователь задал сам, важнее справочного. Поиск не запускаем
-        if (med.MealRelation != MealRelation.Unknown)
-            return Ok(new MealRuleResponse(med.MealRelation, med.MealOffsetMinutes, null, FromUser: true));
 
         try
         {
-            var fact = await meals.ResolveAsync(ToInput(med), ct);
-            return Ok(new MealRuleResponse(fact.Relation, fact.OffsetMinutes, fact.SourceUrl, FromUser: false));
+            var inputs = meds!.Select(ToInput).ToList();
+            var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(inputs), ct);
+            return Ok(result);
         }
-        catch (AiUnavailableException ex)
+        catch (AiUnavailableException)
         {
-            log.LogWarning(ex, "Meal rule lookup failed");
             return StatusCode(StatusCodes.Status502BadGateway,
-                new { error = "Сервис временно недоступен. Попробуйте позже." });
+                "Сервис проверки временно недоступен. Попробуйте позже.");
         }
     }
 
+    // POST api/ai/medications-intake
+    // Тело: { "medicationIds": [1, 2, 3] }
+    // Для каждого препарата: как принимать относительно еды.
+    // Сначала значение пользователя, потом поиск (результат кэшируется в резолвере)
+    [HttpPost("medications-intake")]
+    [ProducesResponseType(typeof(MedicationsIntakeResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMedicationsIntake(
+        [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
+    {
+        var (meds, error) = await LoadOwnedAsync(request.MedicationIds, ct);
+        if (error is not null) return error;
+
+        var items = new List<MedicationIntakeInfo>();
+
+        foreach (var med in meds!)
+        {
+            // правило уже задано пользователем -> поиск не запускаем
+            if (med.MealRelation != MealRelation.Unknown)
+            {
+                items.Add(ToIntakeInfo(med, med.MealRelation, med.MealOffsetMinutes, null, fromUser: true));
+                continue;
+            }
+
+            try
+            {
+                var fact = await meals.ResolveAsync(ToInput(med), ct);
+                items.Add(ToIntakeInfo(med, fact.Relation, fact.OffsetMinutes, fact.SourceUrl, fromUser: false));
+            }
+            catch (AiUnavailableException ex)
+            {
+                // Сбой поиска не должен выглядеть как «можно в любое время»
+                log.LogWarning(ex, "Meal rule lookup failed for medication {MedicationId}", med.Id);
+                items.Add(ToIntakeInfo(med, MealRelation.Unknown, 0, null, fromUser: false,
+                    recommendation: "Не удалось проверить условия приёма. Попробуйте позже или уточните у фармацевта."));
+            }
+        }
+
+        return Ok(new MedicationsIntakeResponse(items));
+    }
+
+    private static MedicationIntakeInfo ToIntakeInfo(
+        Medication m, MealRelation relation, int offset, string? sourceUrl, bool fromUser,
+        string? recommendation = null) =>
+        new(m.Id, m.Name, relation, offset, sourceUrl, fromUser,
+            recommendation ?? IntakeText(relation, offset));
+
+    private static string IntakeText(MealRelation relation, int offset) => relation switch
+    {
+        MealRelation.WithMeal => "Принимать во время еды.",
+        MealRelation.BeforeMeal => $"Принимать за {offset} мин до еды.",
+        MealRelation.AfterMeal => $"Принимать через {offset} мин после еды.",
+        MealRelation.Fasting => "Принимать натощак.",
+        MealRelation.Independent => "Приём пищи не влияет на приём.",
+        MealRelation.BeforeOrAfterMeal => "Принимать до или после еды, но не во время.",
+        _ => "Условия приёма в инструкции не найдены. Уточните у врача или фармацевта."
+    };
     // POST api/ai/product-check
     // Тело: { "medicationIds": [1, 2], "product": "алкоголь" }
     // Можно ли принимать продукт с этими препаратами
@@ -157,8 +155,7 @@ public class AiController(
             var inputs = meds!.Select(ToInput).ToList();
             var result = await products.CheckAsync(product, inputs, ct);
             return Ok(new ProductCheckResponse(
-                result.Verdict, product, result.Findings, MessageFor(result.Verdict),
-                InteractionCheckResult.DisclaimerText));
+                result.Verdict, product, result.Findings, MessageFor(result.Verdict)));
         }
         catch (AiUnavailableException ex)
         {
@@ -218,29 +215,21 @@ public class AiController(
         return Ok(new { verdict, summary });
     }
 
-    // POST api/ai/test/schedule
-    // Расписание только через IntakePlanner: без ИИ и без поиска
-    [HttpPost("test/schedule")]
-    [AllowAnonymous]
-    public IActionResult TestSchedule([FromBody] List<MedicationInput> medications)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-        if (medications is null || medications.Count == 0)
-            return BadRequest(new { error = "Передайте хотя бы один препарат." });
-
-        foreach (var m in medications)
-            if (ValidateSettings(m) is { } err)
-                return BadRequest(new { error = err });
-
-        return Ok(IntakePlanner.Build(medications, [], null));
-    }
-
     // ===== Маппинг =====
 
     private static MedicationInput ToInput(Medication m) =>
-        new(m.Name, m.ActiveIngredient, m.Dose, m.DoseUnit,
-            new IntakeSettings(m.Frequency, m.Interval, m.DosesPerDay,
-                               m.MealRelation, m.MealOffsetMinutes));   // проверить порядок и типы
+    new(
+        m.Name,
+        m.ActiveIngredient,
+        m.Dose,
+        m.DoseUnit,
+        new IntakeSettings(
+            m.Frequency,
+            m.Interval,
+            m.DosesPerDay,
+            m.MealRelation,
+            m.MealOffsetMinutes),
+        m.ReleaseForm);
     private static string? ValidateSettings(MedicationInput m)
     {
         if (m.Intake is null) return null;   // планировщик подставит IntakeSettings.Default

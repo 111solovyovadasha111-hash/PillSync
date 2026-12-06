@@ -9,12 +9,6 @@ namespace PillSync.Api.Ai;
 public record ProductFinding(string Medication, ProductVerdict Verdict, string? Evidence, string? SourceUrl);
 public record ProductCheckResult(ProductVerdict Verdict, IReadOnlyList<ProductFinding> Findings);
 
-public interface IProductCheckService
-{
-    Task<ProductCheckResult> CheckAsync(string product, IReadOnlyList<MedicationInput> meds,
-        CancellationToken ct = default);
-}
-
 public class ProductCheckService(
     IGroundedSearchClient search, ILlmCompletion llm, IMemoryCache cache, ILogger<ProductCheckService> log)
     : IProductCheckService
@@ -30,6 +24,9 @@ Limited — текст разрешает с условиями или огра�
 Allowed — текст прямо говорит, что продукт можно принимать при приёме препарата без ограничений.
 Unknown — текст об этом прямо не говорит или относится к другому веществу или продукту.
 Никаких «|» и нескольких значений в поле verdict.
+Вердикт относится к указанной форме выпуска. Если источник говорит о другой форме
+или не позволяет понять, относится ли ограничение к указанной форме, верни Unknown.
+Отсутствие упоминания продукта не означает разрешения.
 Не используй знания вне текста. Если сомневаешься, верни Unknown.
 """;
 
@@ -68,8 +65,11 @@ Unknown — текст об этом прямо не говорит или от�
             return hit with { Medication = m.Name };
 
         var answer = await search.AskAsync(
-            $"Можно ли принимать {product} во время приёма препарата {inn}? " +
-            "Есть ли противопоказания или ограничения? Укажи, что написано в инструкции.", ct);
+            $"Можно ли употреблять {product} во время приёма препарата {inn} " +
+            $"(форма выпуска: {ReleaseFormText.Description(m.ReleaseForm)})? " +
+            "Оцени именно эту форму. Есть ли противопоказания или ограничения? " +
+            "Не переноси сведения с других форм или способов введения. " +
+            "Укажи, что написано в инструкции.", ct);
 
         if (answer.Content is null)
             return new ProductFinding(m.Name, ProductVerdict.Unknown, null, answer.Source);

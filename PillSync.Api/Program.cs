@@ -117,7 +117,8 @@ if (ai.UseSearch && (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhit
     throw new InvalidOperationException(
         "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true");
 
-builder.Services.AddMemoryCache();
+builder.Services.AddScoped<IPairInteractionCache, PairInteractionCache>();
+builder.Services.AddScoped<IMealRuleCache, MealRuleCache>();
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
         new System.Text.Json.Serialization.JsonStringEnumConverter()));
