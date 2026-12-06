@@ -217,9 +217,18 @@ public class AiController(
     // ===== Маппинг =====
 
     private static MedicationInput ToInput(Medication m) =>
-        new(m.Name, m.ActiveIngredient, m.Dose, m.DoseUnit,
-            new IntakeSettings(m.Frequency, m.Interval, m.DosesPerDay,
-                               m.MealRelation, m.MealOffsetMinutes));   // проверить порядок и типы
+    new(
+        m.Name,
+        m.ActiveIngredient,
+        m.Dose,
+        m.DoseUnit,
+        new IntakeSettings(
+            m.Frequency,
+            m.Interval,
+            m.DosesPerDay,
+            m.MealRelation,
+            m.MealOffsetMinutes),
+        m.ReleaseForm);
     private static string? ValidateSettings(MedicationInput m)
     {
         if (m.Intake is null) return null;   // планировщик подставит IntakeSettings.Default

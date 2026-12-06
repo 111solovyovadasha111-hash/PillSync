@@ -14,8 +14,12 @@ public record IntakeSettings( // как принимается препарат 
 }
 
 public record MedicationInput(
-    string Name, string? ActiveIngredient, string? Dose, string? DoseUnit,
-    IntakeSettings? Intake = null);
+    string Name,
+    string? ActiveIngredient,
+    string? Dose,
+    string? DoseUnit,
+    IntakeSettings? Intake = null,
+    ReleaseFormKind ReleaseForm = ReleaseFormKind.Unknown);
 
 public record DrugInteraction(
     string DrugA, string DrugB, InteractionSeverity Severity,

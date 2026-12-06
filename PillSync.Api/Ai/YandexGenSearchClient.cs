@@ -10,25 +10,47 @@ public record SearchAnswer(string? Content, string? Source);
 
 // Делает запрос к SearchAPI 
 public class YandexGenSearchClient(
-    HttpClient http, IOptions<YandexAiOptions> opt, IMemoryCache cache,
+   HttpClient http,
+    IOptions<YandexAiOptions> opt,
+    IPairInteractionCache pairCache,
     ILogger<YandexGenSearchClient> log) : IGroundedSearchClient
 {
     private static readonly SemaphoreSlim Gate = new(1, 1); // лимит - 1 запрос в сек
     private static DateTime _lastCall = DateTime.MinValue;
 
     public async Task<PairEvidence> CheckPairAsync(
-        MedicationInput a, MedicationInput b, CancellationToken ct = default)
+    MedicationInput a, MedicationInput b, CancellationToken ct = default)
     {
-        var key = "pair:" + string.Join("|", new[] { Id(a), Id(b) }.Order());
-        // сначала смотрим, ести ли в кэше
-        if (cache.TryGetValue(key, out PairEvidence? hit) && hit is not null)
-            return hit; 
+        var key = PairKey(a, b);
+
+        try
+        {
+            var cached = await pairCache.GetAsync(key, CacheVersions.Pair, ct);
+            if (cached is not null)
+                return cached;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning("Pair cache read failed: {Type}", ex.GetType().Name);
+        }
 
         var result = await AskPairAsync(a, b, ct);
 
-        // Сбои и «неясно» не кэшируем, чтобы они не закрепились на сутки
+        // Unclear не кэшируем.
         if (result.Verdict != PairVerdict.Unclear)
-            cache.Set(key, result, TimeSpan.FromHours(24));
+        {
+            var days = result.Verdict is PairVerdict.Contraindicated or PairVerdict.Caution ? 30 : 7;
+
+            try
+            {
+                await pairCache.SetAsync(key, result, CacheVersions.Pair,
+                    DateTime.UtcNow.AddDays(days), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogWarning("Pair cache write failed: {Type}", ex.GetType().Name);
+            }
+        }
 
         return result;
     }
@@ -200,23 +222,42 @@ public class YandexGenSearchClient(
             Gate.Release();
         }
     }
-
-    private static string Clean(string? s)
+    private static string Question(MedicationInput a, MedicationInput b)
     {
-        var t = string.Join(" ", (s ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return t.Length > 80 ? t[..80] : t;
+        var nameA = string.IsNullOrWhiteSpace(a.ActiveIngredient)
+    ? a.Name
+    : a.ActiveIngredient;
+
+        var nameB = string.IsNullOrWhiteSpace(b.ActiveIngredient)
+            ? b.Name
+            : b.ActiveIngredient;
+
+        var question =
+            $"Есть ли клинически значимое взаимодействие между препаратом " +
+            $"{nameA} (форма выпуска: {ReleaseFormText.Description(a.ReleaseForm)}) " +
+            $"и препаратом {nameB} (форма выпуска: {ReleaseFormText.Description(b.ReleaseForm)})? " +
+            "Оцени именно указанные формы. Не переноси ограничения для других форм " +
+            "или способов введения. Ответь кратко: да или нет, и в чём риск. " +
+            "Укажи, противопоказано сочетание или требует осторожности. " +
+            "Если для этих форм данных недостаточно, укажи это.";
+        return question;
     }
 
-    private static string Id(MedicationInput m) =>
-        (string.IsNullOrWhiteSpace(m.ActiveIngredient) ? m.Name : m.ActiveIngredient).Trim().ToLowerInvariant();
 
-    private static string Label(MedicationInput m) =>
-        string.IsNullOrWhiteSpace(m.ActiveIngredient) ||
-        string.Equals(m.ActiveIngredient, m.Name, StringComparison.OrdinalIgnoreCase)
-            ? Clean(m.Name)
-            : $"{Clean(m.Name)} ({Clean(m.ActiveIngredient)})";
+    // методы для кэша
+    private sealed record CacheIdentity(string Ingredient, string Form)
+    {
+        public string Key => $"{Ingredient}|{Form}";
+    }
 
-    private static string Question(MedicationInput a, MedicationInput b) =>
-        $"Есть ли клинически значимое взаимодействие между препаратами {Label(a)} и {Label(b)} ? " +
-        "Ответь кратко: да или нет, и в чём риск. Укажи, противопоказано сочетание или требует осторожности.";
+    private static string PairKey(MedicationInput a, MedicationInput b)
+    {
+        var first = $"{ReleaseFormText.Ingredient(a).ToLowerInvariant()}|{ReleaseFormText.Form(a)}";
+        var second = $"{ReleaseFormText.Ingredient(b).ToLowerInvariant()}|{ReleaseFormText.Form(b)}";
+
+        if (string.CompareOrdinal(first, second) > 0)
+            (first, second) = (second, first);
+
+        return $"{first}|{second}";
+    }
 }
