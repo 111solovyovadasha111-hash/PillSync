@@ -156,6 +156,8 @@ builder.Services.AddScoped<IYandexAiClient>(sp =>
     }
     return sp.GetRequiredService<MockYandexAiClient>();
 });
+
+builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddScoped<ScheduleService>();
 
 builder.Services.AddScoped<

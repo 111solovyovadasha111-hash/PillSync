@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Data;
-using PillSync.Api.Models;
+using PillSync.Api.Services;
 
 namespace PillSync.Api.Controllers;
 
@@ -11,41 +9,45 @@ namespace PillSync.Api.Controllers;
 [Authorize]
 public class EventsController : ControllerBase
 {
-    private readonly AppDbContext _context;
+    private readonly IEventService _eventService;
 
-    public EventsController(AppDbContext context)
+    public EventsController(IEventService eventService)
     {
-        _context = context;
+        _eventService = eventService;
     }
 
-    private string? GetCurrentUserId()
+    private string? GetCurrentUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+    // Получить события на конкретную дату (для календаря)
+    [HttpGet]
+    public async Task<IActionResult> GetEvents([FromQuery] DateTime? date)
     {
-        return User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        var targetDate = date ?? DateTime.UtcNow; // Если дата не передана, берем сегодня
+        var events = await _eventService.GetEventsForDateAsync(userId, targetDate);
+        return Ok(events);
     }
 
-    // 6. PATCH: Отметить приём (Принят / Пропущен)
+    // Отметить прием (Принят / Пропущен)
     [HttpPatch("{eventId}/mark")]
     public async Task<IActionResult> MarkEvent(int eventId, [FromQuery] string status)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
-        // Ищем событие по ID и проверяем, что оно принадлежит этому пользователю
-        var doseEvent = await _context.DoseEvents
-            .FirstOrDefaultAsync(e => e.Id == eventId && e.UserId == userId);
-
-        if (doseEvent == null) 
-            return NotFound(new { error = "Событие не найдено." });
-
-        // Проверяем, что статус передан корректно (Taken или Missed)
-        if (!Enum.TryParse<DoseEventStatus>(status, true, out var newStatus) || newStatus == DoseEventStatus.Pending)
-            return BadRequest(new { error = "Некорректный статус. Используйте Taken или Missed." });
-
-        // Меняем статус и записываем время отметки
-        doseEvent.Status = newStatus;
-        doseEvent.MarkedAt = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
-        return Ok(new { message = "Статус обновлён", newStatus = doseEvent.Status.ToString() });
+        try
+        {
+            var success = await _eventService.MarkEventAsync(userId, eventId, status);
+            if (!success) return NotFound(new { error = "Событие не найдено." });
+            
+            return Ok(new { message = "Статус обновлён" });
+        }
+        catch (ArgumentException ex)
+        {
+            // Правильная обработка ошибок: возвращаем 400 Bad Request
+            return BadRequest(new { error = ex.Message });
+        }
     }
 }

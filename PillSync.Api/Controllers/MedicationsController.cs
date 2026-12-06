@@ -130,32 +130,4 @@ public class MedicationsController : ControllerBase
 
         return NoContent(); 
     }
-    
-    // 5. GET: Получить события приёма на сегодня
-    [HttpGet("today")]
-    public async Task<IActionResult> GetToday()
-    {
-        var userId = GetCurrentUserId();
-        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
-
-        var today = DateTime.UtcNow.Date;
-        var tomorrow = today.AddDays(1);
-
-        // Ищем события на сегодня, подтягиваем название препарата и дозировку
-        var events = await _context.DoseEvents
-            .Include(e => e.Medication) // <-- Важно! Подтягиваем данные препарата
-            .Where(e => e.UserId == userId && e.ScheduledAt >= today && e.ScheduledAt < tomorrow)
-            .OrderBy(e => e.ScheduledAt)
-            .Select(e => new
-            {
-                e.Id,
-                e.ScheduledAt,
-                Status = e.Status.ToString(),
-                MedicationName = e.Medication!.Name,
-                Dose = e.Medication.Dose + " " + e.Medication.DoseUnit
-            })
-            .ToListAsync();
-
-        return Ok(events);
-    }
 }
