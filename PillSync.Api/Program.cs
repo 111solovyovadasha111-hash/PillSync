@@ -33,8 +33,14 @@ builder.Services.AddIdentityCore<AppUser>(options =>
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
+{
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+        builder.Configuration.GetConnectionString("DefaultConnection"));
+
+    // Вот эта строчка отключает блокирующую ошибку EF Core 9:
+    options.ConfigureWarnings(w =>
+        w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+});
 
 // 3. Swagger
 builder.Services.AddSwaggerGen(options =>

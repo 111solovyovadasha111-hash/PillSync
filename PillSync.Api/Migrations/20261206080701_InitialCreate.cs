@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -49,6 +50,62 @@ namespace PillSync.Api.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_AspNetUsers", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "meal_rule_cache",
+                columns: table => new
+                {
+                    active_ingredient = table.Column<string>(type: "text", nullable: false),
+                    relation = table.Column<string>(type: "text", nullable: false),
+                    offset_minutes = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    source_url = table.Column<string>(type: "text", nullable: true),
+                    parser_version = table.Column<string>(type: "text", nullable: false),
+                    checked_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    expires_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_meal_rule_cache", x => x.active_ingredient);
+                    table.CheckConstraint("ck_meal_rule_cache_offset_minutes", "\"offset_minutes\" BETWEEN 0 AND 240");
+                    table.CheckConstraint("ck_meal_rule_cache_relation", "\"relation\" IN ('WithMeal', 'BeforeMeal', 'AfterMeal', 'Fasting', 'Independent', 'BeforeOrAfterMeal', 'Unknown')");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "pair_interaction_cache",
+                columns: table => new
+                {
+                    pair_key = table.Column<string>(type: "text", nullable: false),
+                    verdict = table.Column<string>(type: "text", nullable: false),
+                    summary = table.Column<string>(type: "text", nullable: true),
+                    source_url = table.Column<string>(type: "text", nullable: true),
+                    parser_version = table.Column<string>(type: "text", nullable: false),
+                    checked_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    expires_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_pair_interaction_cache", x => x.pair_key);
+                    table.CheckConstraint("ck_pair_interaction_cache_verdict", "\"verdict\" IN ('Contraindicated', 'Caution', 'NotFound')");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "RegistrationCodeChallenges",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    NormalizedEmail = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: false),
+                    CodeHash = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: false),
+                    CreatedAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    LastSentAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ExpiresAtUtc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    FailedAttempts = table.Column<int>(type: "integer", nullable: false),
+                    IsUsed = table.Column<bool>(type: "boolean", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_RegistrationCodeChallenges", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -190,7 +247,14 @@ namespace PillSync.Api.Migrations
                     Dose = table.Column<string>(type: "text", nullable: false),
                     DoseUnit = table.Column<string>(type: "text", nullable: false),
                     StartDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    EndDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
+                    EndDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    Frequency = table.Column<int>(type: "integer", nullable: false),
+                    Interval = table.Column<int>(type: "integer", nullable: false),
+                    DosesPerDay = table.Column<int>(type: "integer", nullable: false),
+                    MealRelation = table.Column<int>(type: "integer", nullable: false),
+                    MealOffsetMinutes = table.Column<int>(type: "integer", nullable: false),
+                    IntakeTimes = table.Column<List<TimeOnly>>(type: "time without time zone[]", nullable: false, defaultValue: new List<TimeOnly>()),
+                    ReleaseForm = table.Column<int>(type: "integer", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -223,6 +287,36 @@ namespace PillSync.Api.Migrations
                         name: "FK_LabMeasurements_Analyses_AnalysisId",
                         column: x => x.AnalysisId,
                         principalTable: "Analyses",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "DoseEvents",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    UserId = table.Column<string>(type: "text", nullable: false),
+                    MedicationId = table.Column<int>(type: "integer", nullable: false),
+                    ScheduledAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false),
+                    MarkedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DoseEvents", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_DoseEvents_AspNetUsers_UserId",
+                        column: x => x.UserId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_DoseEvents_Medications_MedicationId",
+                        column: x => x.MedicationId,
+                        principalTable: "Medications",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -270,6 +364,16 @@ namespace PillSync.Api.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_DoseEvents_MedicationId",
+                table: "DoseEvents",
+                column: "MedicationId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DoseEvents_UserId_ScheduledAt",
+                table: "DoseEvents",
+                columns: new[] { "UserId", "ScheduledAt" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_LabMeasurements_AnalysisId",
                 table: "LabMeasurements",
                 column: "AnalysisId");
@@ -278,6 +382,17 @@ namespace PillSync.Api.Migrations
                 name: "IX_Medications_UserId",
                 table: "Medications",
                 column: "UserId");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_pair_interaction_cache_expires_at",
+                table: "pair_interaction_cache",
+                column: "expires_at");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RegistrationCodeChallenges_NormalizedEmail",
+                table: "RegistrationCodeChallenges",
+                column: "NormalizedEmail",
+                unique: true);
         }
 
         /// <inheritdoc />
@@ -299,13 +414,25 @@ namespace PillSync.Api.Migrations
                 name: "AspNetUserTokens");
 
             migrationBuilder.DropTable(
+                name: "DoseEvents");
+
+            migrationBuilder.DropTable(
                 name: "LabMeasurements");
 
             migrationBuilder.DropTable(
-                name: "Medications");
+                name: "meal_rule_cache");
+
+            migrationBuilder.DropTable(
+                name: "pair_interaction_cache");
+
+            migrationBuilder.DropTable(
+                name: "RegistrationCodeChallenges");
 
             migrationBuilder.DropTable(
                 name: "AspNetRoles");
+
+            migrationBuilder.DropTable(
+                name: "Medications");
 
             migrationBuilder.DropTable(
                 name: "Analyses");
