@@ -1,5 +1,4 @@
-﻿using Microsoft.Extensions.Caching.Memory;
-using PillSync.Api.Ai.Dto;
+﻿using PillSync.Api.Ai.Dto;
 using PillSync.Api.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -10,8 +9,10 @@ public record ProductFinding(string Medication, ProductVerdict Verdict, string? 
 public record ProductCheckResult(ProductVerdict Verdict, IReadOnlyList<ProductFinding> Findings);
 
 public class ProductCheckService(
-    IGroundedSearchClient search, ILlmCompletion llm, IMemoryCache cache, ILogger<ProductCheckService> log)
-    : IProductCheckService
+    IGroundedSearchClient search,
+    ILlmCompletion llm,
+    IProductInteractionCache productCache,
+    ILogger<ProductCheckService> log) : IProductCheckService
 {
     private const string Prompt = """
 Из текста инструкции определи, можно ли принимать продукт вместе с препаратом.
@@ -58,29 +59,61 @@ Unknown — текст об этом прямо не говорит или от�
 
     private async Task<ProductFinding> CheckOneAsync(string product, MedicationInput m, CancellationToken ct)
     {
-        var inn = (string.IsNullOrWhiteSpace(m.ActiveIngredient) ? m.Name : m.ActiveIngredient).Trim();
-        var key = $"product:{inn.ToLowerInvariant()}|{product.ToLowerInvariant()}";
+        var inn = ReleaseFormText.Ingredient(m);
+        var key = ProductKey(m, product);
 
-        if (cache.TryGetValue(key, out ProductFinding? hit) && hit is not null)
-            return hit with { Medication = m.Name };
+        try
+        {
+            var cached = await productCache.GetAsync(key, CacheVersions.Product, ct);
+            if (cached is not null)
+                // Название препарата берём из текущего запроса, а не из кэша
+                return new ProductFinding(m.Name, cached.Verdict, cached.Evidence, cached.SourceUrl);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Ключ не логируем: там названия препаратов и продукт
+            log.LogWarning("Product cache read failed: {Type}", ex.GetType().Name);
+        }
 
         var answer = await search.AskAsync(
             $"Можно ли употреблять {product} во время приёма препарата {inn} " +
             $"(форма выпуска: {ReleaseFormText.Description(m.ReleaseForm)})? " +
             "Оцени именно эту форму. Есть ли противопоказания или ограничения? " +
             "Не переноси сведения с других форм или способов введения. " +
-            "Укажи, что написано в инструкции.", ct);
+            "Укажи, что написано в инструкции.",
+            ct);
 
         if (answer.Content is null)
             return new ProductFinding(m.Name, ProductVerdict.Unknown, null, answer.Source);
 
-        var json = await llm.CompleteAsync(Prompt,
-            $"Продукт: {product}\nПрепарат: {inn}\nТекст:\n{answer.Content}", ct);
+        var json = await llm.CompleteAsync(
+            Prompt,
+            $"Продукт: {product}\n" +
+            $"Препарат: {inn}\n" +
+            $"Форма выпуска: {ReleaseFormText.Description(m.ReleaseForm)}\n" +
+            $"Текст:\n{answer.Content}",
+            ct);
 
         var finding = Validate(json, answer.Content, answer.Source, inn, product, m.Name);
-       
-        if (finding.Verdict != ProductVerdict.Unknown)  // Unknown не кэшируем
-            cache.Set(key, finding, TimeSpan.FromDays(7));
+
+        // Unknown не кэшируем
+        if (finding.Verdict != ProductVerdict.Unknown)
+        {
+            try
+            {
+                await productCache.SetAsync(
+                    key,
+                    new ProductEvidence(finding.Verdict, finding.Evidence, finding.SourceUrl),
+                    CacheVersions.Product,
+                    DateTime.UtcNow.AddDays(7),
+                    ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Кэш не должен ломать ответ.
+                log.LogWarning("Product cache write failed: {Type}", ex.GetType().Name);
+            }
+        }
 
         return finding;
     }
@@ -133,5 +166,11 @@ Unknown — текст об этом прямо не говорит или от�
         {
             return Fail("parse");
         }
+    }
+
+    private static string ProductKey(MedicationInput m, string product)
+    {
+        var normalized = Regex.Replace(product.Trim().ToLowerInvariant(), @"\s+", " ");
+        return $"{ReleaseFormText.Ingredient(m).ToLowerInvariant()}|{ReleaseFormText.Form(m)}|{normalized}";
     }
 }
