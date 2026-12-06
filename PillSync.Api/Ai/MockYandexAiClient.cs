@@ -2,7 +2,7 @@
 using PillSync.Api.Ai.Dto;
 public class MockYandexAiClient : IYandexAiClient
 {
-    public Task<InteractionCheckResult> CheckInteractionsAsync(
+    public Task<InteractionsResponse> CheckInteractionsAsync(
         InteractionCheckRequest request, CancellationToken ct = default)
     {
         var names = request.Medications.Select(m => m.Name.Trim().ToLowerInvariant()).ToList();
@@ -15,10 +15,7 @@ public class MockYandexAiClient : IYandexAiClient
                 "Повышенный риск кровотечений (тестовые данные).",
                 "Не принимать вместе без назначения врача."));
 
-        var schedule = request.Medications
-            .Select((m, i) => new IntakeScheduleItem(m.Name, $"{8 + i * 4:00}:00", "после еды"))
-            .ToList();
-
-        return Task.FromResult(new InteractionCheckResult(interactions, schedule));
+      
+        return Task.FromResult(new InteractionsResponse(CheckStatus.Completed, interactions, "зашлушка с конфликтом лекартсв"));
     }
 }

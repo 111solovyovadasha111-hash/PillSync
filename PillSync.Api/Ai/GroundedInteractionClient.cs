@@ -1,13 +1,14 @@
-﻿using PillSync.Api.Ai.Dto;
+﻿using Microsoft.VisualBasic;
+using PillSync.Api.Ai.Dto;
 using PillSync.Api.Models;
 
 namespace PillSync.Api.Ai;
 
-public class GroundedInteractionClient(
+public sealed class GroundedInteractionClient(
     IGroundedSearchClient search, IMealRelationResolver meals,
     ILogger<GroundedInteractionClient> log) : IYandexAiClient
 {
-    public async Task<InteractionCheckResult> CheckInteractionsAsync(
+    public async Task<InteractionsResponse> CheckInteractionsAsync(
         InteractionCheckRequest request, CancellationToken ct = default)
     {
         var raw = request.Medications;
@@ -15,11 +16,11 @@ public class GroundedInteractionClient(
         if (raw.Count < 2)
         {
             var single = IntakePlanner.Build(raw, []);
-            return new InteractionCheckResult([], ToItems(single))
-            {
-                Status = CheckStatus.InsufficientData,
-                Message = "Для проверки совместимости нужно минимум два препарата."
-            };
+            return new InteractionsResponse(
+                CheckStatus.InsufficientData,
+                [],
+               "Для проверки совместимости нужно минимум два препарата."
+            );
         }
 
         // Правило приёма: только если пользователь его не знает
@@ -51,26 +52,12 @@ public class GroundedInteractionClient(
                 }
             }
 
-        var plan = IntakePlanner.Build(meds, found);
+        var status = unresolved.Count > 0 ? CheckStatus.InsufficientData : CheckStatus.Completed;
+        var message = status == CheckStatus.InsufficientData
+            ? "Недостаточно данных для оценки совместимости. Проконсультируйтесь с врачом или фармацевтом."
+            : null;
 
-        var (status, main) = unresolved.Count > 0
-            ? (CheckStatus.InsufficientData,
-               "Не удалось оценить пары: " + string.Join("; ", unresolved.Select(u => $"{u.A} + {u.B}")) +
-               ". Это не означает, что они безопасны: проконсультируйтесь с врачом или фармацевтом.")
-            : (CheckStatus.Completed, found.Count == 0
-               ? "В инструкциях не найдено сведений о взаимодействии между указанными препаратами. Это не гарантия безопасности."
-               : "Показаны найденные сочетания. Список может быть неполным.");
-
-        var notes = new List<string> { main };
-        if (!plan.AllConstraintsMet)
-            notes.Add("Не все приёмы удалось развести по времени так, как требуют взаимодействия: " +
-                      "уточните расписание у врача или фармацевта.");
-
-        return new InteractionCheckResult(found, ToItems(plan))
-        {
-            Status = status,
-            Message = string.Join(" ", notes)
-        };
+        return new InteractionsResponse(status, found, message);
     }
 
     private async Task<MedicationInput> WithResolvedMealAsync(MedicationInput m, CancellationToken ct)

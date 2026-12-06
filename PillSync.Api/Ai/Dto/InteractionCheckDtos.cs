@@ -44,31 +44,35 @@ public record IntakeScheduleItem(
     string TimeOfDay,      // "08:00"
     string Instruction);   // "после еды"
 
-public record InteractionCheckResult(
-    IReadOnlyList<DrugInteraction> Interactions,
-    IReadOnlyList<IntakeScheduleItem> Schedule)
-{
-    public const string DisclaimerText =
-        "Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.";
+//public record InteractionCheckResult(
+//    IReadOnlyList<DrugInteraction> Interactions,
+//    IReadOnlyList<IntakeScheduleItem> Schedule)
+//{
+//    public const string DisclaimerText =
+//        "Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.";
 
-    public string Disclaimer { get; init; } = DisclaimerText;
-    public CheckStatus Status { get; init; } = CheckStatus.Completed;
-    public string? Message { get; init; }
+//    public string Disclaimer { get; init; } = DisclaimerText;
+//    public CheckStatus Status { get; init; } = CheckStatus.Completed;
+//    public string? Message { get; init; }
 
-    public static InteractionCheckResult Insufficient(string? message = null) => new([], [])
-    {
-        Status = CheckStatus.InsufficientData,
-        Message = message ??
-            "Недостаточно данных для оценки совместимости. Проконсультируйтесь с врачом или фармацевтом."
-    };
-}
-public record MealRuleRequest(int MedicationId);
-public record MealRuleResponse(
-    MealRelation Relation,
+//    public static InteractionCheckResult Insufficient(string? message = null) => new([], [])
+//    {
+//        Status = CheckStatus.InsufficientData,
+//        Message = message ??
+//            "Недостаточно данных для оценки совместимости. Проконсультируйтесь с врачом или фармацевтом."
+//    };
+//}
+public record MedicationIntakeInfo(
+    int MedicationId,
+    string Name,
+    MealRelation MealRelation,
     int OffsetMinutes,
-    string? SourceUrl,  // null, если значение задал пользователь
-    bool FromUser);   // true: значение пользователя, false: из инструкции
+    string? SourceUrl,
+    bool FromUser,
+    string Recommendation);
 
+public record MedicationsIntakeResponse(
+    IReadOnlyList<MedicationIntakeInfo> Medications);
 public record InteractionsResponse(
     CheckStatus Status,
     IReadOnlyList<DrugInteraction> Interactions,
@@ -80,5 +84,4 @@ public record ProductCheckResponse(
     ProductVerdict Verdict,                       // итог по всем препаратам
     string Product,
     IReadOnlyList<ProductFinding> Findings,       // вердикт по каждому препарату, с цитатой и ссылкой
-    string Message,
-    string Disclaimer);
+    string Message);
