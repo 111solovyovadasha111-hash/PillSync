@@ -118,9 +118,8 @@ if (ai.UseSearch && (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhit
         "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true");
 
 builder.Services.AddMemoryCache();
-//builder.Services.AddScoped<IPairInteractionCache, PairInteractionCache>();
-//builder.Services.AddScoped<IMealRuleCache, MealRuleCache>();
-builder.Services.AddControllers()
+builder.Services.AddScoped<IPairInteractionCache, PairInteractionCacheRepository>();
+builder.Services.AddScoped<IMealRuleCache, MealRuleCacheRepository>(); builder.Services.AddControllers() // надо реализовать!Ы
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
         new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
