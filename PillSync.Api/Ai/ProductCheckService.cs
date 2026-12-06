@@ -9,12 +9,6 @@ namespace PillSync.Api.Ai;
 public record ProductFinding(string Medication, ProductVerdict Verdict, string? Evidence, string? SourceUrl);
 public record ProductCheckResult(ProductVerdict Verdict, IReadOnlyList<ProductFinding> Findings);
 
-public interface IProductCheckService
-{
-    Task<ProductCheckResult> CheckAsync(string product, IReadOnlyList<MedicationInput> meds,
-        CancellationToken ct = default);
-}
-
 public class ProductCheckService(
     IGroundedSearchClient search, ILlmCompletion llm, IMemoryCache cache, ILogger<ProductCheckService> log)
     : IProductCheckService

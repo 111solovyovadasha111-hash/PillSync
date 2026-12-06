@@ -93,10 +93,9 @@ public class AiController(
 
         var items = new List<MedicationIntakeInfo>();
 
-        // Последовательно: лимит Search API 1 запрос в секунду
         foreach (var med in meds!)
         {
-            // Правило уже задано пользователем: поиск не запускаем
+            // правило уже задано пользователем -> поиск не запускаем
             if (med.MealRelation != MealRelation.Unknown)
             {
                 items.Add(ToIntakeInfo(med, med.MealRelation, med.MealOffsetMinutes, null, fromUser: true));
@@ -213,23 +212,6 @@ public class AiController(
 
         var (verdict, summary) = SearchAnswerParser.Classify(request.Raw);
         return Ok(new { verdict, summary });
-    }
-
-    // POST api/ai/test/schedule
-    // Расписание только через IntakePlanner: без ИИ и без поиска
-    [HttpPost("test/schedule")]
-    [AllowAnonymous]
-    public IActionResult TestSchedule([FromBody] List<MedicationInput> medications)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-        if (medications is null || medications.Count == 0)
-            return BadRequest(new { error = "Передайте хотя бы один препарат." });
-
-        foreach (var m in medications)
-            if (ValidateSettings(m) is { } err)
-                return BadRequest(new { error = err });
-
-        return Ok(IntakePlanner.Build(medications, [], null));
     }
 
     // ===== Маппинг =====

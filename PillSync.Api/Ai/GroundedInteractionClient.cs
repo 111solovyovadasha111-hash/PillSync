@@ -5,7 +5,7 @@ using PillSync.Api.Models;
 namespace PillSync.Api.Ai;
 
 public sealed class GroundedInteractionClient(
-    IGroundedSearchClient search, IMealRelationResolver meals,
+    IGroundedSearchClient search,
     ILogger<GroundedInteractionClient> log) : IYandexAiClient
 {
     public async Task<InteractionsResponse> CheckInteractionsAsync(
@@ -15,7 +15,6 @@ public sealed class GroundedInteractionClient(
 
         if (raw.Count < 2)
         {
-            var single = IntakePlanner.Build(raw, []);
             return new InteractionsResponse(
                 CheckStatus.InsufficientData,
                 [],
@@ -25,7 +24,6 @@ public sealed class GroundedInteractionClient(
 
         // Правило приёма: только если пользователь его не знает
         var meds = new List<MedicationInput>();
-        foreach (var m in raw) meds.Add(await WithResolvedMealAsync(m, ct));
 
         var found = new List<DrugInteraction>();
         var unresolved = new List<(string A, string B)>();
@@ -59,31 +57,4 @@ public sealed class GroundedInteractionClient(
 
         return new InteractionsResponse(status, found, message);
     }
-
-    private async Task<MedicationInput> WithResolvedMealAsync(MedicationInput m, CancellationToken ct)
-    {
-        var s = m.Intake ?? IntakeSettings.Default;
-        if (s.Frequency == FrequencyKind.AsNeeded || s.Meal != MealRelation.Unknown)
-            return m;
-
-        try
-        {
-            var fact = await meals.ResolveAsync(m, ct);
-            return m with { Intake = s with { Meal = fact.Relation, OffsetMinutes = fact.OffsetMinutes } };
-        }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
-        {
-            log.LogWarning(ex, "Не удалось узнать правило приёма относительно еды для {Name}", m.Name);
-            return m;   // останется Unknown
-        }
-    }
-
-    private static List<IntakeScheduleItem> ToItems(IntakePlanner.Plan plan) =>
-        plan.Doses.Select(d => new IntakeScheduleItem(d.Medication, d.Time, d.Instruction))
-            .Concat(plan.AsNeeded.Select(n =>
-                new IntakeScheduleItem(n, "по необходимости", "принимать только по необходимости")))
-            .ToList();
-
-    private static List<IntakeScheduleItem> ToItems(IReadOnlyList<MedicationInput> meds) =>
-        ToItems(IntakePlanner.Build(meds, []));
 }

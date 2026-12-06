@@ -8,10 +8,6 @@ namespace PillSync.Api.Ai;
 
 public record MealFact(MealRelation Relation, int OffsetMinutes, string? SourceUrl);
 
-public interface IMealRelationResolver
-{
-    Task<MealFact> ResolveAsync(MedicationInput m, CancellationToken ct = default);
-}
 
 public class SearchMealRelationResolver(
     IGroundedSearchClient search, ILlmCompletion llm, IMemoryCache cache) : IMealRelationResolver
