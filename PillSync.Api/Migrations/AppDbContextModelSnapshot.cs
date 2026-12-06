@@ -344,6 +344,12 @@ namespace PillSync.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("active_ingredient");
 
+                    b.Property<string>("ReleaseForm")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Unknown")
+                        .HasColumnName("release_form");
+
                     b.Property<DateTime>("CheckedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("checked_at");
@@ -372,7 +378,7 @@ namespace PillSync.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("source_url");
 
-                    b.HasKey("ActiveIngredient");
+                    b.HasKey("ActiveIngredient", "ReleaseForm");
 
                     b.ToTable("meal_rule_cache", null, t =>
                         {

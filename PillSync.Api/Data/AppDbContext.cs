@@ -161,7 +161,13 @@ public class AppDbContext : IdentityDbContext<AppUser>
                     "\"offset_minutes\" BETWEEN 0 AND 240");
             });
 
-            entity.HasKey(x => x.ActiveIngredient);
+            entity.HasKey(x => new { x.ActiveIngredient, x.ReleaseForm });
+
+            entity.Property(x => x.ReleaseForm)
+                .HasColumnName("release_form")
+                .HasColumnType("text")
+                .HasDefaultValue("Unknown")
+                .IsRequired();
 
             entity.Property(x => x.ActiveIngredient)
                 .HasColumnName("active_ingredient")
