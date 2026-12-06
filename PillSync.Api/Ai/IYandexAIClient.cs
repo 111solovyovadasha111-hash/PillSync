@@ -4,6 +4,6 @@ namespace PillSync.Api.Ai;
 
 public interface IYandexAiClient
 {
-    Task<InteractionCheckResult> CheckInteractionsAsync(
+    Task<InteractionsResponse> CheckInteractionsAsync(
         InteractionCheckRequest request, CancellationToken ct = default);
 }
