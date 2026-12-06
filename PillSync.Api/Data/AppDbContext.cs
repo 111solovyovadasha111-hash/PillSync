@@ -18,6 +18,10 @@ public class AppDbContext : IdentityDbContext<AppUser>
     public DbSet<LabMeasurement> LabMeasurements => Set<LabMeasurement>();
     public DbSet<DoseEvent> DoseEvents => Set<DoseEvent>();
 
+    public DbSet<PairInteractionCache> PairInteractionCaches => Set<PairInteractionCache>();
+
+    public DbSet<MealRuleCache> MealRuleCaches => Set<MealRuleCache>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         //����������� ������� Identity.
@@ -82,6 +86,105 @@ public class AppDbContext : IdentityDbContext<AppUser>
 
             entity.HasIndex(x => x.NormalizedEmail)
                 .IsUnique();
+        });
+
+        builder.Entity<PairInteractionCache>(entity =>
+        {
+            entity.ToTable("pair_interaction_cache", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_pair_interaction_cache_verdict",
+                    "\"verdict\" IN ('Contraindicated', 'Caution', 'NotFound')");
+            });
+
+            entity.HasKey(x => x.PairKey);
+
+            entity.Property(x => x.PairKey)
+                .HasColumnName("pair_key")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(x => x.Verdict)
+                .HasColumnName("verdict")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(x => x.Summary)
+                .HasColumnName("summary")
+                .HasColumnType("text");
+
+            entity.Property(x => x.SourceUrl)
+                .HasColumnName("source_url")
+                .HasColumnType("text");
+
+            entity.Property(x => x.ParserVersion)
+                .HasColumnName("parser_version")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(x => x.CheckedAt)
+                .HasColumnName("checked_at")
+                .HasColumnType("timestamp with time zone")
+                .IsRequired();
+
+            entity.Property(x => x.ExpiresAt)
+                .HasColumnName("expires_at")
+                .HasColumnType("timestamp with time zone")
+                .IsRequired();
+
+            entity.HasIndex(x => x.ExpiresAt)
+                .HasDatabaseName("ix_pair_interaction_cache_expires_at");
+        });
+
+        builder.Entity<MealRuleCache>(entity =>
+        {
+            entity.ToTable("meal_rule_cache", table =>
+            {
+                table.HasCheckConstraint(
+                    "ck_meal_rule_cache_relation",
+                    "\"relation\" IN ('WithMeal', 'BeforeMeal', 'AfterMeal', " +
+                    "'Fasting', 'Independent', 'BeforeOrAfterMeal', 'Unknown')");
+
+                table.HasCheckConstraint(
+                    "ck_meal_rule_cache_offset_minutes",
+                    "\"offset_minutes\" BETWEEN 0 AND 240");
+            });
+
+            entity.HasKey(x => x.ActiveIngredient);
+
+            entity.Property(x => x.ActiveIngredient)
+                .HasColumnName("active_ingredient")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(x => x.Relation)
+                .HasColumnName("relation")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(x => x.OffsetMinutes)
+                .HasColumnName("offset_minutes")
+                .HasDefaultValue(0)
+                .IsRequired();
+
+            entity.Property(x => x.SourceUrl)
+                .HasColumnName("source_url")
+                .HasColumnType("text");
+
+            entity.Property(x => x.ParserVersion)
+                .HasColumnName("parser_version")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(x => x.CheckedAt)
+                .HasColumnName("checked_at")
+                .HasColumnType("timestamp with time zone")
+                .IsRequired();
+
+            entity.Property(x => x.ExpiresAt)
+                .HasColumnName("expires_at")
+                .HasColumnType("timestamp with time zone")
+                .IsRequired();
         });
     }
 

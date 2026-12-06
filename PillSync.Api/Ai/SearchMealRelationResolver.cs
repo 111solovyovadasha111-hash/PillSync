@@ -22,12 +22,14 @@ public class SearchMealRelationResolver(
 Верни ТОЛЬКО JSON без пояснений:
 {"relation":"WithMeal|BeforeMeal|AfterMeal|Fasting|Independent|Unknown","offsetMinutes":0,"evidence":"точная цитата из текста"}
 Поле relation — ровно одно значение из списка:
+Fasting — принимать натощак.
 WithMeal — принимать во время еды.
 BeforeMeal — принимать за offsetMinutes минут до еды.
 AfterMeal — принимать через offsetMinutes минут после еды.
 BeforeOrAfterMeal — можно принимать до или после еды, но не во время еды.
-Fasting — принимать натощак.
-Independent — приём пищи не влияет на приём; можно в любое время, в том числе во время еды.
+Independent — только если цитата прямо говорит, что приём пищи не влияет на приём препарата.
+Если цитата упоминает еду, приём пищи, завтрак, натощак или «с пищей» — Independent не используй.
+Если цитата содержит основное правило и оговорку («но возможен…», «можно и…»), верни Unknown.
 Unknown — текст не даёт однозначного правила.
 Никаких «|», запятых и нескольких значений в поле relation.
 Не используй знания вне текста.
@@ -50,7 +52,7 @@ Unknown — текст не даёт однозначного правила.
 
         var json = await llm.CompleteAsync(Prompt, "Текст:\n" + answer.Content, ct);
         Console.WriteLine(json);
-        var fact = Validate(json, answer.Content, answer.Source);
+        var fact = Validate(json, answer.Content, answer.Source, inn);
 
         // неизвестное не кэшируем
         if (fact.Relation != MealRelation.Unknown)
@@ -58,58 +60,71 @@ Unknown — текст не даёт однозначного правила.
         return fact;
     }
 
-    internal static MealFact Validate(string? json, string sourceText, string? source)
-    {
-        var unknown = new MealFact(MealRelation.Unknown, 0, source);
-        if (string.IsNullOrWhiteSpace(json)) return Reject(1);
+    private static readonly Regex MealMention = new(
+    @"натощак|еда|еды|еде|еду|пищ|завтрак|обед|ужин",
+    RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    internal static MealFact Validate(string? json, string sourceText, string? source, string ingredient)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Reject("empty");
         var start = json.IndexOf('{');
         var end = json.LastIndexOf('}');
-        if (start < 0 || end <= start) return Reject(2);
+        if (start < 0 || end <= start) return Reject("no-json");
 
         try
         {
             using var doc = JsonDocument.Parse(json[start..(end + 1)]);
             var r = doc.RootElement;
-
             var relText = r.TryGetProperty("relation", out var rel) ? rel.GetString() : null;
             var evidence = (r.TryGetProperty("evidence", out var ev) ? ev.GetString() : null)?.Trim() ?? "";
             var offset = r.TryGetProperty("offsetMinutes", out var off) && off.ValueKind == JsonValueKind.Number
                 ? off.GetInt32() : 0;
 
-            if (!Enum.TryParse<MealRelation>(relText, out var relation) || !Enum.IsDefined(relation) ||
-                relation == MealRelation.Unknown)
-                return Reject(3);
+            if (!Enum.TryParse<MealRelation>(relText, out var relation) || !Enum.IsDefined(relation)
+                || relation == MealRelation.Unknown)
+                return Reject("relation");
 
-            // Цитата обязана дословно встречаться в ответе. Иначе модель что-то выдумала
-            if (evidence.Length < 5 || !NormalizeForMatch(sourceText).Contains(NormalizeForMatch(evidence), StringComparison.OrdinalIgnoreCase))
-                return Reject(4);
-           
+            // Цитата обязана дословно встречаться в тексте поиска
+            if (evidence.Length < 5 ||
+                !TextMatch.Normalize(sourceText).Contains(TextMatch.Normalize(evidence), StringComparison.OrdinalIgnoreCase))
+                return Reject("evidence");
 
-            if (offset is < 0 or > 240) return Reject(5);
+            // Личность препарата подтверждена: вещество есть в ответе или в адресе инструкции
+            if (!TextMatch.IdentityConfirmed(sourceText, source, ingredient))
+                return Reject("identity");
+
+            if (offset is < 0 or > 240) return Reject("offset");
+
+            // Independent только без упоминания еды
+            if (relation == MealRelation.Independent && MealMention.IsMatch(evidence))
+                return Reject("independent-with-meal");
+
+            // Fasting только если в цитате прямо есть «натощак»
+            if (relation == MealRelation.Fasting &&
+                !evidence.Contains("натощак", StringComparison.OrdinalIgnoreCase))
+                return Reject("fasting-without-word");
+
+            // Альтернативные смещения («за 1 час до или через 2–3 часа») не выбираем сами
+            if (Regex.IsMatch(evidence, @"\d") && evidence.Contains(" или ", StringComparison.OrdinalIgnoreCase))
+                return Reject("alternative-offsets");
+
+            // Смещение имеет смысл только для до/после еды
+            if (relation is not (MealRelation.BeforeMeal or MealRelation.AfterMeal))
+                offset = 0;
 
             return new MealFact(relation, offset, source);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
-            return Reject(6);
+            return Reject("parse");
         }
     }
 
-    private static string NormalizeForMatch(string s)
+    // В лог пишем только код причины: без цитат, названий и текста ответа
+    private static MealFact Reject(string code)
     {
-        var t = s.Replace("**", "")
-                 .Replace("\u00AD", "")          // мягкий перенос удаляем
-                 .Replace('\u00A0', ' ')         // неразрывный пробел
-                 .Replace('«', '"').Replace('»', '"')
-                 .Replace('“', '"').Replace('”', '"').Replace('„', '"')
-                 .Replace('’', '\'').Replace('‘', '\'');
-        return Regex.Replace(t, @"\s+", " ").Trim();
-    }
-
-    private static MealFact Reject(int reason)
-    {
-        Console.WriteLine(reason);
+        Console.WriteLine($"[MealRule] Unknown: {code}");
         return new MealFact(MealRelation.Unknown, 0, null);
     }
+
 }
