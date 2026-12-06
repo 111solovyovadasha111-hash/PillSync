@@ -37,7 +37,8 @@ public class AppDbContext : IdentityDbContext<AppUser>
 
             // Добавляем дефолтное значение для времени приема
             entity.Property(m => m.IntakeTimes)
-                .HasDefaultValue(new List<TimeOnly>());
+                .HasColumnType("time without time zone[]")
+                .HasDefaultValueSql("'{}'::time without time zone[]");
         });
         
         // Настройка событий приёма
@@ -134,6 +135,16 @@ public class AppDbContext : IdentityDbContext<AppUser>
 
             entity.HasIndex(x => x.ExpiresAt)
                 .HasDatabaseName("ix_pair_interaction_cache_expires_at");
+        });
+
+        builder.Entity<AppUser>(entity =>
+        {
+            entity.Property(x => x.ChronicDiseases)
+                .HasColumnType("text[]")
+                .HasDefaultValueSql("'{}'::text[]");
+
+            entity.Property(x => x.RemindersEnabled)
+                .HasDefaultValue(true);
         });
 
         builder.Entity<MealRuleCache>(entity =>

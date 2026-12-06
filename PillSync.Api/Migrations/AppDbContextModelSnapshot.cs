@@ -188,6 +188,15 @@ namespace PillSync.Api.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("Age")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<List<string>>("ChronicDiseases")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("text");
@@ -198,6 +207,12 @@ namespace PillSync.Api.Migrations
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("FullName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Gender")
+                        .HasColumnType("text");
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("boolean");
@@ -222,6 +237,11 @@ namespace PillSync.Api.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("RemindersEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
@@ -231,6 +251,9 @@ namespace PillSync.Api.Migrations
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<double?>("Weight")
+                        .HasColumnType("double precision");
 
                     b.HasKey("Id");
 
@@ -392,7 +415,7 @@ namespace PillSync.Api.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("time without time zone[]")
-                        .HasDefaultValue(new List<TimeOnly>());
+                        .HasDefaultValueSql("'{}'::time without time zone[]");
 
                     b.Property<int>("Interval")
                         .HasColumnType("integer");
