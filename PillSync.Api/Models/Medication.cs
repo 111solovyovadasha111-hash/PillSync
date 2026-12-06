@@ -15,4 +15,17 @@ public class Medication
     public int DosesPerDay { get; set; } = 1;
     public MealRelation MealRelation { get; set; } = MealRelation.Unknown;
     public int MealOffsetMinutes { get; set; }
+    public List<TimeOnly> IntakeTimes { get; set; } = new();
+    public ReleaseFormKind ReleaseForm { get; set; } = ReleaseFormKind.Unknown;
+}
+
+public enum ReleaseFormKind
+{
+    Unknown,
+    Tablet,
+    Injection,
+    Solution,
+    Drops,
+    Inhaler,
+    Powder
 }

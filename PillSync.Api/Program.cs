@@ -9,6 +9,7 @@ using PillSync.Api.Data;
 using PillSync.Api.Models;
 using System.Net.Http.Headers;
 using System.Text;
+using PillSync.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -146,6 +147,7 @@ builder.Services.AddScoped<IYandexAiClient>(sp =>
     }
     return sp.GetRequiredService<MockYandexAiClient>();
 });
+builder.Services.AddScoped<ScheduleService>();
 
 var app = builder.Build();
 

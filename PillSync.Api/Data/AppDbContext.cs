@@ -11,39 +11,65 @@ public class AppDbContext : IdentityDbContext<AppUser>
     {
     }
 
-    // Сюда добавляются DbSet для согласованных моделей:
+    // пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ DbSet пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ:
     // Medication, MedicalAnalysis, LabMeasurement.
     public DbSet<Medication> Medications => Set<Medication>();
     public DbSet<Analysis> Analyses => Set<Analysis>();
     public DbSet<LabMeasurement> LabMeasurements => Set<LabMeasurement>();
+    public DbSet<DoseEvent> DoseEvents => Set<DoseEvent>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
-        //настраиваем таблицы Identity.
+        //пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ Identity.
         base.OnModelCreating(builder);
 
-        // Многие препараты принадлежат одному пользователю.
-        builder.Entity<Medication>()
-            .HasOne<AppUser>()
-            .WithMany()
-            .HasForeignKey(x => x.UserId)
-            .OnDelete(DeleteBehavior.Cascade);
+        // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
+        builder.Entity<Medication>(entity =>
+        {
+            entity.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
-        // Многие анализы принадлежат одному пользователю.
+            // Р”РѕР±Р°РІР»СЏРµРј РґРµС„РѕР»С‚РЅРѕРµ Р·РЅР°С‡РµРЅРёРµ РґР»СЏ РІСЂРµРјРµРЅРё РїСЂРёРµРјР°
+            entity.Property(m => m.IntakeTimes)
+                .HasDefaultValue(new List<TimeOnly>());
+        });
+        
+        // РќР°СЃС‚СЂРѕР№РєР° СЃРѕР±С‹С‚РёР№ РїСЂРёС‘РјР°
+        builder.Entity<DoseEvent>(entity =>
+        {
+            // РЈ РѕРґРЅРѕРіРѕ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РјРЅРѕРіРѕ СЃРѕР±С‹С‚РёР№
+            entity.HasOne<AppUser>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Р•СЃР»Рё СѓРґР°Р»СЏРµРј РїСЂРµРїР°СЂР°С‚, РµРіРѕ СЃРѕР±С‹С‚РёСЏ С‚РѕР¶Рµ СѓРґР°Р»СЏСЋС‚СЃСЏ
+            entity.HasOne(x => x.Medication)
+                .WithMany()
+                .HasForeignKey(x => x.MedicationId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // РРЅРґРµРєСЃ РґР»СЏ Р±С‹СЃС‚СЂРѕРіРѕ РїРѕРёСЃРєР° СЃРѕР±С‹С‚РёР№ Р·Р° РґРµРЅСЊ (РґР»СЏ РєР°Р»РµРЅРґР°СЂСЏ)
+            entity.HasIndex(x => new { x.UserId, x.ScheduledAt });
+        });
+
+        // пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
         builder.Entity<Analysis>()
             .HasOne<AppUser>()
             .WithMany()
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // У одного анализа может быть много измерений.
+        // пїЅ пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ.
         builder.Entity<LabMeasurement>()
             .HasOne<Analysis>()
             .WithMany()
             .HasForeignKey(x => x.AnalysisId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // настройка отправки регистр кода
+        // пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ
         builder.Entity<RegistrationCode>(entity =>
         {
             entity.Property(x => x.NormalizedEmail)

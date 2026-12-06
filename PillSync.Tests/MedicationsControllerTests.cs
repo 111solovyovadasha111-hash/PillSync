@@ -6,6 +6,7 @@ using PillSync.Api.Controllers;
 using PillSync.Api.Data;
 using PillSync.Api.Models;
 using PillSync.Api.Models.Dtos;
+using PillSync.Api.Services;
 using Xunit;
 
 namespace PillSync.Tests;
@@ -22,8 +23,14 @@ public class MedicationsControllerTests
 
     private MedicationsController GetController(AppDbContext context, string userId)
     {
-        var controller = new MedicationsController(context);
+        // Создаём логгер для сервиса (можно пустой)
+        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<ScheduleService>.Instance;
+    
+        // Создаём реальный сервис, используя контекст в памяти
+        var scheduleService = new ScheduleService(context, logger);
         
+        var controller = new MedicationsController(context, scheduleService);
+    
         // Подделываем JWT-токен для тестов
         var user = new ClaimsPrincipal(new ClaimsIdentity(new[]
         {

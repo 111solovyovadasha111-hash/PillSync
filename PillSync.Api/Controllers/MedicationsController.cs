@@ -3,7 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PillSync.Api.Data;
 using PillSync.Api.Models;
-using PillSync.Api.Models.Dtos; 
+using PillSync.Api.Models.Dtos;
+using PillSync.Api.Services;
 
 namespace PillSync.Api.Controllers;
 
@@ -13,10 +14,12 @@ namespace PillSync.Api.Controllers;
 public class MedicationsController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly ScheduleService _scheduleService;
 
-    public MedicationsController(AppDbContext context)
+    public MedicationsController(AppDbContext context, ScheduleService scheduleService)
     {
         _context = context;
+        _scheduleService = scheduleService;
     }
 
     private string? GetCurrentUserId()
@@ -60,9 +63,17 @@ public class MedicationsController : ControllerBase
             EndDate = dto.EndDate,
             UserId = userId // Владельца берем из токена!
         };
+        
+        medication.ReleaseForm = dto.ReleaseForm;
+        medication.Frequency = dto.Frequency;
+        medication.Interval = dto.Interval;
+        medication.DosesPerDay = dto.DosesPerDay;
+        medication.IntakeTimes = dto.IntakeTimes;
 
         _context.Medications.Add(medication);
         await _context.SaveChangesAsync();
+        // Генерируем события приёма для нового препарата
+        await _scheduleService.GenerateEventsForMedicationAsync(medication);
 
         return Ok(medication);
     }
@@ -91,6 +102,11 @@ public class MedicationsController : ControllerBase
         medication.DoseUnit = dto.DoseUnit;
         medication.StartDate = dto.StartDate;
         medication.EndDate = dto.EndDate;
+        medication.ReleaseForm = dto.ReleaseForm;
+        medication.Frequency = dto.Frequency;
+        medication.Interval = dto.Interval;
+        medication.DosesPerDay = dto.DosesPerDay;
+        medication.IntakeTimes = dto.IntakeTimes;
 
         await _context.SaveChangesAsync();
         return NoContent(); // Стандартный ответ 204 (Успешно, без тела ответа)
@@ -113,5 +129,33 @@ public class MedicationsController : ControllerBase
         await _context.SaveChangesAsync();
 
         return NoContent(); 
+    }
+    
+    // 5. GET: Получить события приёма на сегодня
+    [HttpGet("today")]
+    public async Task<IActionResult> GetToday()
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        var today = DateTime.UtcNow.Date;
+        var tomorrow = today.AddDays(1);
+
+        // Ищем события на сегодня, подтягиваем название препарата и дозировку
+        var events = await _context.DoseEvents
+            .Include(e => e.Medication) // <-- Важно! Подтягиваем данные препарата
+            .Where(e => e.UserId == userId && e.ScheduledAt >= today && e.ScheduledAt < tomorrow)
+            .OrderBy(e => e.ScheduledAt)
+            .Select(e => new
+            {
+                e.Id,
+                e.ScheduledAt,
+                Status = e.Status.ToString(),
+                MedicationName = e.Medication!.Name,
+                Dose = e.Medication.Dose + " " + e.Medication.DoseUnit
+            })
+            .ToListAsync();
+
+        return Ok(events);
     }
 }
