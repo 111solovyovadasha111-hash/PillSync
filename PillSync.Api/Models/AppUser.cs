@@ -1,11 +1,20 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using Microsoft.AspNetCore.Identity;
 
 namespace PillSync.Api.Models;
 
-// Наследуемся от стандартного IdentityUser.
-// Это даст нам Id (string), Email, PasswordHash и другие нужные поля.
 public class AppUser : IdentityUser
 {
-    // Пока здесь ничего не добавляем. 
-    // В будущем сюда можно добавить, например, полное имя, дату рождения и т.д.
+    [NotMapped]
+    public string? FullName { get; set; }
+    [NotMapped]
+    public int? Age { get; set; }
+    [NotMapped]
+    public string? Gender { get; set; } // пол "Male", "Female"
+    [NotMapped]
+    public double? Weight { get; set; } // вес в кг
+    [NotMapped]
+    public List<string> ChronicDiseases { get; set; } = new List<string>(); // Список хронических заболеваний
+    [NotMapped]
+    public bool RemindersEnabled { get; set; } = true; // Тумблер "Напоминание о приеме"
 }

@@ -61,4 +61,16 @@ public class EventService : IEventService
         await _context.SaveChangesAsync();
         return true;
     }
+
+    public async Task<int> GetOverdueCountAsync(string userId)
+    {
+        var now = DateTime.UtcNow;
+        
+        // Считаем только те события, которые Ожидаются (Pending), 
+        // но время их уже прошло (меньше текущего момента)
+        return await _context.DoseEvents
+            .CountAsync(e => e.UserId == userId 
+                             && e.Status == DoseEventStatus.Pending 
+                             && e.ScheduledAt < now);
+    }
 }

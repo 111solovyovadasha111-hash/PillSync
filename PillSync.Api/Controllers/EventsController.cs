@@ -50,4 +50,15 @@ public class EventsController : ControllerBase
             return BadRequest(new { error = ex.Message });
         }
     }
+    
+    // Получить количество просроченных приемов (для бейджика)
+    [HttpGet("overdue-count")]
+    public async Task<IActionResult> GetOverdueCount()
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+
+        var count = await _eventService.GetOverdueCountAsync(userId);
+        return Ok(new { overdueCount = count });
+    }
 }

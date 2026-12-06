@@ -1,7 +1,7 @@
-﻿using PillSync.Api.Ai.Dto;
+using PillSync.Api.Ai.Dto;
 using PillSync.Api.Models;
 
-namespace PillSync.Api.Ai;
+namespace PillSync.Api.Services;
 
 public record MealTimes(int Breakfast = 8 * 60, int Lunch = 13 * 60, int Dinner = 19 * 60);
 

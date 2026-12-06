@@ -7,6 +7,7 @@ using PillSync.Api.Data;
 using PillSync.Api.Models;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using PillSync.Api.Services;
 
 namespace PillSync.Api.Controllers;
 
