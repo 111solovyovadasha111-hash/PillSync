@@ -99,4 +99,22 @@ public class ScheduleService
             _ => false
         };
     }
+    
+    // Удаляет все будущие (неотмеченные) события для препарата, чтобы пересоздать их с новым временем
+    public async Task ClearFutureEventsForMedicationAsync(int medicationId)
+    {
+        var now = DateTime.UtcNow;
+        var futureEvents = await _context.DoseEvents
+            .Where(e => e.MedicationId == medicationId
+                        && e.Status == DoseEventStatus.Pending
+                        && e.ScheduledAt > now)
+            .ToListAsync();
+
+        if (futureEvents.Any())
+        {
+            _context.DoseEvents.RemoveRange(futureEvents);
+            await _context.SaveChangesAsync();
+            _logger.LogInformation($"Удалено {futureEvents.Count} будущих событий для препарата {medicationId}");
+        }
+    }
 }

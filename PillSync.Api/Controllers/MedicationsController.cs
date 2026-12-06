@@ -109,6 +109,9 @@ public class MedicationsController : ControllerBase
         medication.IntakeTimes = dto.IntakeTimes;
 
         await _context.SaveChangesAsync();
+        // Удаляем старые события на будущее и генерируем новые по обновленному времени
+        await _scheduleService.ClearFutureEventsForMedicationAsync(medication.Id);
+        await _scheduleService.GenerateEventsForMedicationAsync(medication);
         return NoContent(); // Стандартный ответ 204 (Успешно, без тела ответа)
     }
 
