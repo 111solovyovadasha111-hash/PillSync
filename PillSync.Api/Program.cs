@@ -157,6 +157,7 @@ builder.Services.AddScoped<IYandexAiClient>(sp =>
     return sp.GetRequiredService<MockYandexAiClient>();
 });
 
+builder.Services.AddScoped<IMedicationService, MedicationService>();
 builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddScoped<ScheduleService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
@@ -171,6 +172,8 @@ builder.Services.Configure<SmtpOptions>(
 builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
 var app = builder.Build();
+
+app.UseMiddleware<PillSync.Api.Middleware.ErrorHandlerMiddleware>();
 
 // Конвейер
 if (app.Environment.IsDevelopment())
