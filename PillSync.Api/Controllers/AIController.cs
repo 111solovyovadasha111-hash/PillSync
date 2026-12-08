@@ -199,8 +199,8 @@ public class AiController(
     {
         if (!env.IsDevelopment()) return NotFound();
 
-        var fact = await meals.ResolveAsync(inn, ct);                           // проверить сигнатуру
-        return Ok(fact);                                                        // MealFact
+        var fact = await meals.ResolveAsync(inn, ct);                
+        return Ok(fact);                                            
     }
 
     // POST api/ai/test/food-interaction
@@ -224,19 +224,6 @@ public class AiController(
         return Ok(result);   // ProductCheckResult: Verdict и Findings
     }
 
-    // POST api/ai/test/parse
-    // Разбор сохранённого текста ответа Search API, без сети
-    [HttpPost("test/parse")]
-    [AllowAnonymous]
-    public IActionResult TestParse([FromBody] TestParseRequest request)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-
-        var (verdict, summary) = SearchAnswerParser.Classify(request.Raw);
-        return Ok(new { verdict, summary });
-    }
-
-    // ===== Маппинг =====
 
     private static MedicationInput ToInput(Medication m) =>
     new(
@@ -266,5 +253,4 @@ public class AiController(
 
 public record TestParseRequest(string Raw);
 public record PairTestRequest(MedicationInput? A, MedicationInput? B);
-
 public record FoodInteractionTestRequest(MedicationInput? Medication, string? Product);
