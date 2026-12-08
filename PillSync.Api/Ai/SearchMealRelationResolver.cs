@@ -23,7 +23,7 @@ Fasting — принимать натощак.
 WithMeal — принимать во время еды.
 BeforeMeal — принимать за offsetMinutes минут до еды.
 AfterMeal — принимать через offsetMinutes минут после еды.
-BeforeOrAfterMeal — можно принимать до или после еды, но не во время еды.
+BeforeOrAfterMeal — только если указано,что можно принимать до или после еды, но не во время еды.
 Independent — только если цитата прямо говорит, что приём пищи не влияет на приём препарата.
 Если цитата упоминает еду, приём пищи, завтрак, натощак или «с пищей» — Independent не используй.
 Если цитата содержит основное правило и оговорку («но возможен…», «можно и…»), верни Unknown.
@@ -69,7 +69,7 @@ Independent не выводи только из того, что форма ин
             $"Текст:\n{answer.Content}",
             ct);
 
-        var fact = Validate(json, answer.Content, answer.Source, inn);
+        var fact = Validate(json, answer.Content, answer.Source, inn, m.ReleaseForm);
 
         if (fact.Relation != MealRelation.Unknown)
         {
@@ -91,7 +91,65 @@ Independent не выводи только из того, что форма ин
     @"натощак|еда|еды|еде|еду|пищ|завтрак|обед|ужин",
     RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    internal static MealFact Validate(string? json, string sourceText, string? source, string ingredient)
+    private const string MealNoun = @"(?:еды|едой|еду|еде|при[её]м[аеуом]?\s+пищи)";
+
+    private static readonly Regex FastingRx = new(@"натощак", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex BeforeOrAfterRx = new(@"до или после", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex BeforeRx = new(@"(?:до|перед)\s+" + MealNoun, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex DuringRx = new(@"(?<!не\s)во\s+время\s+" + MealNoun, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex AfterRx = new(@"после\s+" + MealNoun, RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Какие варианты времени приёма назвала цитата. «натощак» не учитываем: это уточнение, а не время относительно еды.
+    internal static HashSet<MealRelation> MealCategories(string evidence)
+    {
+        var core = FastingRx.Replace(evidence, " ");
+
+        if (BeforeOrAfterRx.IsMatch(core))
+            return [MealRelation.BeforeOrAfterMeal];
+
+        var set = new HashSet<MealRelation>();
+        if (BeforeRx.IsMatch(core)) set.Add(MealRelation.BeforeMeal);
+        if (AfterRx.IsMatch(core)) set.Add(MealRelation.AfterMeal);
+        if (DuringRx.IsMatch(core)) set.Add(MealRelation.WithMeal);
+        return set;
+    }
+
+    internal static bool RelationMatchesEvidence(MealRelation relation, string evidence) => relation switch
+    {
+        MealRelation.Fasting => FastingRx.IsMatch(evidence) && MealCategories(evidence).Count == 0,
+        MealRelation.Independent => MealCategories(evidence).Count == 0,
+        _ => MealCategories(evidence) is { Count: 1 } set && set.Contains(relation)
+    };
+
+    // Формы выпуска: если в тексте только другая форма, правило на запрошенную не переносим
+    private static readonly Dictionary<ReleaseFormKind, Regex> FormWords = new()
+    {
+        [ReleaseFormKind.Tablet] = new(@"таблет", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        [ReleaseFormKind.Injection] = new(@"инъекц|внутривен|внутримышеч|подкожн", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        [ReleaseFormKind.Solution] = new(@"раствор", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        [ReleaseFormKind.Drops] = new(@"капл", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        [ReleaseFormKind.Inhaler] = new(@"ингал", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        [ReleaseFormKind.Powder] = new(@"порошк", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+    };
+
+    private static readonly Regex OtherForms = new(
+        @"капсул|таблет|раствор|инъекц|внутривен|внутримышеч|подкожн|капл|ингал|порошк|суспенз|сироп|гел|мазь|свеч",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    internal static bool FormConfirmed(string text, ReleaseFormKind form)
+    {
+        if (form == ReleaseFormKind.Unknown || !FormWords.TryGetValue(form, out var own))
+            return true;
+
+        if (own.IsMatch(text))
+            return true;
+
+        // Если упоминается только другая форма, не подтверждаем
+        return !OtherForms.IsMatch(text);
+    }
+
+    public static MealFact Validate(
+    string? json, string sourceText, string? source, string ingredient, ReleaseFormKind form)
     {
         if (string.IsNullOrWhiteSpace(json)) return Reject("empty");
         var start = json.IndexOf('{');
@@ -102,6 +160,7 @@ Independent не выводи только из того, что форма ин
         {
             using var doc = JsonDocument.Parse(json[start..(end + 1)]);
             var r = doc.RootElement;
+
             var relText = r.TryGetProperty("relation", out var rel) ? rel.GetString() : null;
             var evidence = (r.TryGetProperty("evidence", out var ev) ? ev.GetString() : null)?.Trim() ?? "";
             var offset = r.TryGetProperty("offsetMinutes", out var off) && off.ValueKind == JsonValueKind.Number
@@ -116,9 +175,13 @@ Independent не выводи только из того, что форма ин
                 !TextMatch.Normalize(sourceText).Contains(TextMatch.Normalize(evidence), StringComparison.OrdinalIgnoreCase))
                 return Reject("evidence");
 
-            // Личность препарата подтверждена: вещество есть в ответе или в адресе инструкции
+            // Вещество подтверждено: в ответе или в адресе инструкции
             if (!TextMatch.IdentityConfirmed(sourceText, source, ingredient))
                 return Reject("identity");
+
+            // Текст должен относиться к запрошенной форме
+            if (!FormConfirmed(sourceText, form))
+                return Reject("form-not-confirmed");
 
             if (offset is < 0 or > 240) return Reject("offset");
 
@@ -126,12 +189,11 @@ Independent не выводи только из того, что форма ин
             if (relation == MealRelation.Independent && MealMention.IsMatch(evidence))
                 return Reject("independent-with-meal");
 
-            // Fasting только если в цитате прямо есть «натощак»
-            if (relation == MealRelation.Fasting &&
-                !evidence.Contains("натощак", StringComparison.OrdinalIgnoreCase))
-                return Reject("fasting-without-word");
+            // Выбранное правило должно соответствовать цитате
+            if (!RelationMatchesEvidence(relation, evidence))
+                return Reject(MealCategories(evidence).Count > 1 ? "mixed-relations" : "relation-mismatch");
 
-            // Альтернативные смещения («за 1 час до или через 2–3 часа») не выбираем сами
+            // Альтернативы с цифрами («за 1 час до или через 2–3 часа») не выбираем сами
             if (Regex.IsMatch(evidence, @"\d") && evidence.Contains(" или ", StringComparison.OrdinalIgnoreCase))
                 return Reject("alternative-offsets");
 
