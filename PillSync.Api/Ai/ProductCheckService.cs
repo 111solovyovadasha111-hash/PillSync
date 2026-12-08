@@ -82,6 +82,7 @@ Unknown — текст об этом прямо не говорит или от�
             "Не переноси сведения с других форм или способов введения. " +
             "Укажи, что написано в инструкции.",
             ct);
+        Console.WriteLine(answer);
 
         if (answer.Content is null)
             return new ProductFinding(m.Name, ProductVerdict.Unknown, null, answer.Source);
@@ -153,7 +154,7 @@ Unknown — текст об этом прямо не говорит или от�
                 return Fail("identity");
 
             // цитата должна говорить именно о продукте
-            if (!evidence.Contains(TextMatch.Stem(product), StringComparison.OrdinalIgnoreCase))
+            if (!ProductMatch.SentenceMentionsProduct(evidence, product))
                 return Fail("product-not-in-evidence");
 
             // «Разрешено» не может сопровождаться запретом
