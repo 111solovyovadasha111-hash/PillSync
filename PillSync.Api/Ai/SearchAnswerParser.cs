@@ -11,7 +11,7 @@ public enum PairVerdict {
 
 public record PairEvidence(PairVerdict Verdict, string Summary, string? SourceUrl);
 // перевод SearchAPI в вердикт о взаимодействии препаратов
-internal static class SearchAnswerParser
+public static class SearchAnswerParser
 {
     private static readonly Regex Bold = new(@"\*\*(.+?)\*\*", RegexOptions.Singleline);
     private static readonly Regex Citations = new(@"\[\d+\]");
@@ -20,7 +20,8 @@ internal static class SearchAnswerParser
     private static readonly Regex StartsYes = new(@"^да\b", RegexOptions.IgnoreCase);
     private static readonly Regex StartsNo = new(@"^нет\b", RegexOptions.IgnoreCase);
 
-    private static readonly string[] Unsure = ["нет однозначного", "не удалось", "ничего не нашлось"];
+    private static readonly string[] Unsure =
+     ["нет однозначного", "не удалось", "ничего не нашлось", "нет данных", "нет информации", "недостаточно"];
     private static readonly string[] Serious =
         ["серотонинов", "рабдомиолиз", "кровотеч", "блокад", "qt", "угнетение дыхания",
          "коллапс", "судорог", "летальн", "угрожающ", "осторожн", "контроль", "противопок"];
@@ -28,28 +29,37 @@ internal static class SearchAnswerParser
     public static (PairVerdict Verdict, string Summary) Classify(string? raw)
     {
         var text = Citations.Replace(raw ?? "", "");
-        var bold = Bold.Matches(text).Select(m => m.Groups[1].Value.Trim().ToLowerInvariant()).ToList();
+        var bold = Bold.Matches(text).Select(m => m.Groups[1].Value.Trim().ToLowerInvariant());
         var plain = text.Replace("**", "");
         var summary = Summarize(plain);
 
-        if (bold.Any(b => Unsure.Any(b.Contains))) // апи хз насчет взаимодействия
+        // Вердикт ищем в выделенных фрагментах и в первом предложении.
+        // Ответ без ** 
+        var headlines = bold.Append(FirstSentence(plain).ToLowerInvariant()).ToList();
+
+        if (headlines.Any(b => Unsure.Any(b.Contains)))
             return (PairVerdict.Unclear, summary);
 
-        if (bold.Any(b => b.Contains("противопоказан") && !b.Contains("не противопоказан")))
+        if (headlines.Any(b => b.Contains("противопоказан") && !b.Contains("не противопоказан")))
             return (PairVerdict.Contraindicated, summary);
 
-        if (bold.Any(b => b.Contains("не найден") || StartsNo.IsMatch(b))) // не найдено либо нет взаимодействий
+        if (headlines.Any(b => b.Contains("не найден") || StartsNo.IsMatch(b)))
         {
-            // не найдено, но в тексте описан серьёзный риск -> не говорим чисто
             var low = plain.ToLowerInvariant();
             return (Serious.Any(low.Contains) ? PairVerdict.Unclear : PairVerdict.NotFound, summary);
         }
 
-       
-        if (bold.Any(b => StartsYes.IsMatch(b)))
+        if (headlines.Any(b => StartsYes.IsMatch(b)))
             return (PairVerdict.Caution, summary);
 
-        return (PairVerdict.Unclear, summary);   // формат не распознан: безопасно не говорим
+        return (PairVerdict.Unclear, summary);
+    }
+
+    private static string FirstSentence(string plain)
+    {
+        var s = plain.Trim();
+        var end = s.IndexOfAny(new[] { '.', '!', '?', '\n' });
+        return (end < 0 ? s : s[..end]).Trim();
     }
 
     private static string Summarize(string plain)
