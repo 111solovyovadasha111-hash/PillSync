@@ -6,7 +6,7 @@ namespace PillSync.Tests.Ai;
 
 public class SearchMealRelationValidateTests
 {
-    // Адрес нужен, чтобы identity подтверждалось по транслитерации вещества
+    // адрес нужен, чтобы identity подтверждалось по транслитерации вещества
     private const string Url = "https://medi.ru/instrukciya/omeprazol_21944/";
 
     private static MealFact Run(string relation, int offset, string evidence, string text, ReleaseFormKind form)

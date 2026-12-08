@@ -27,5 +27,6 @@ public enum ReleaseFormKind
     Solution,
     Drops,
     Inhaler,
-    Powder
+    Powder,
+    Capsule
 }
