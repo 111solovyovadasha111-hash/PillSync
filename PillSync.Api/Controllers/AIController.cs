@@ -203,6 +203,27 @@ public class AiController(
         return Ok(fact);                                                        // MealFact
     }
 
+    // POST api/ai/test/food-interaction
+    // Тело: { "medication": { ...MedicationInput }, "product": "алкоголь" }
+    // Взаимодействие одного препарата с продуктом: Search API + YandexGPT + кэш продуктов
+    [HttpPost("test/food-interaction")]
+    [AllowAnonymous]
+    public async Task<IActionResult> TestFoodInteraction(
+        [FromBody] FoodInteractionTestRequest request, CancellationToken ct)
+    {
+        if (!env.IsDevelopment()) return NotFound();
+
+        var product = request.Product?.Trim() ?? "";
+        if (!ProductPattern.IsMatch(product))
+            return BadRequest(new { error = "Укажите продукт: от 2 до 100 букв, цифр и знаков препинания." });
+
+        if (request.Medication is null)
+            return BadRequest(new { error = "Укажите препарат medication." });
+
+        var result = await products.CheckAsync(product, [request.Medication], ct);
+        return Ok(result);   // ProductCheckResult: Verdict и Findings
+    }
+
     // POST api/ai/test/parse
     // Разбор сохранённого текста ответа Search API, без сети
     [HttpPost("test/parse")]
@@ -246,3 +267,4 @@ public class AiController(
 public record TestParseRequest(string Raw);
 public record PairTestRequest(MedicationInput? A, MedicationInput? B);
 
+public record FoodInteractionTestRequest(MedicationInput? Medication, string? Product);
