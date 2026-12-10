@@ -1,47 +1,21 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">PillSync</a>
-    </div>
-</div>
+﻿<nav class="bottom-nav">
+    <!-- 1. Вкладка Приём -->
+    <NavLink class="nav-item" href="schedule">
+        <span class="nav-text">Приём</span>
+    </NavLink>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+    <!-- 2. Вкладка Препараты -->
+    <NavLink class="nav-item" href="medications">
+        <span class="nav-text">Препараты</span>
+    </NavLink>
 
-<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Главная
-            </NavLink>
-        </div>
+    <!-- 3. Стартовая вкладка: ИИ-чат (href="" означает главную страницу /) -->
+    <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
+        <span class="nav-text">ИИ-чат</span>
+    </NavLink>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="login">
-                <span class="bi bi-person-badge-nav-menu" aria-hidden="true"></span> Вход
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="register">
-                <span class="bi bi-person-plus-fill-nav-menu" aria-hidden="true"></span> Регистрация
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="medications">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Препараты
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="analyses">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Анализы
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="ai-check">
-                <span class="bi bi-cpu-fill-nav-menu" aria-hidden="true"></span> AI-разбор
-            </NavLink>
-        </div>
-    </nav>
-</div>
+    <!-- 4. Вкладка Настройки -->
+    <NavLink class="nav-item" href="settings">
+        <span class="nav-text">Настройки</span>
+    </NavLink>
+</nav>
