@@ -8,20 +8,11 @@ namespace PillSync.Tests;
 
 public class EventServiceTests
 {
-    // Вспомогательный метод для создания базы в памяти
-    private AppDbContext GetInMemoryDbContext()
-    {
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        return new AppDbContext(options);
-    }
-
     [Fact]
     public async Task GetOverdueCountAsync_ReturnsCorrectCount()
     {
-        // Arrange (Подготовка)
-        var context = GetInMemoryDbContext();
+        // Arrange
+        var context = TestBase.CreateInMemoryDbContext();
         var userId = "test-user";
         
         // Добавляем два события: одно просрочено (вчера), второе в будущем (завтра)
@@ -48,10 +39,10 @@ public class EventServiceTests
         await context.SaveChangesAsync();
         var service = new EventService(context);
 
-        // Act (Действие)
+        // Act
         var count = await service.GetOverdueCountAsync(userId);
 
-        // Assert (Проверка)
+        // Assert
         // Ожидаем 1, так как только одно событие подходит под критерии (Pending и в прошлом)
         Assert.Equal(1, count);
     }
@@ -60,7 +51,7 @@ public class EventServiceTests
     public async Task MarkEventAsync_ReturnsFalse_WhenEventDoesNotBelongToUser()
     {
         // Arrange
-        var context = GetInMemoryDbContext();
+        var context = TestBase.CreateInMemoryDbContext();
         var user1 = "user-1";
         var user2 = "user-2";
         

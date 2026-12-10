@@ -154,7 +154,7 @@ builder.Services.AddScoped<IYandexAiClient>(sp =>
 
 builder.Services.AddScoped<IMedicationService, MedicationService>();
 builder.Services.AddScoped<IEventService, EventService>();
-builder.Services.AddScoped<ScheduleService>();
+builder.Services.AddScoped<IScheduleService, ScheduleService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 
 builder.Services.AddScoped<

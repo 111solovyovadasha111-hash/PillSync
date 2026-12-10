@@ -24,7 +24,7 @@ public enum ReleaseFormKind
     Unknown,
     Tablet,
     Injection,
-    Solution,
+    Solution, // Раствор
     Drops,
     Inhaler,
     Powder,

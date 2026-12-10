@@ -5,14 +5,18 @@ namespace PillSync.Api.Models.Dtos;
 public class MedicationCreateDto
 {
     [Required(ErrorMessage = "Название препарата обязательно")]
+    [MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
+    [MaxLength(200)]
     public string ActiveIngredient { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Дозировка обязательна")]
+    [MaxLength(50)]
     public string Dose { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Единица измерения обязательна")]
+    [MaxLength(20)]
     public string DoseUnit { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Дата начала приема обязательна")]
@@ -36,14 +40,18 @@ public class MedicationCreateDto
 public class MedicationUpdateDto
 {
     [Required(ErrorMessage = "Название препарата обязательно")]
+    [MaxLength(200)]
     public string Name { get; set; } = string.Empty;
 
+    [MaxLength(200)]
     public string ActiveIngredient { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Дозировка обязательна")]
+    [MaxLength(50)]
     public string Dose { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Единица измерения обязательна")]
+    [MaxLength(20)]
     public string DoseUnit { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Дата начала приема обязательна")]

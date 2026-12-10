@@ -39,6 +39,12 @@ public class AppDbContext : IdentityDbContext<AppUser>
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // Ограничения длины (защита от длинных строк)
+            entity.Property(m => m.Name).HasMaxLength(200).IsRequired();
+            entity.Property(m => m.ActiveIngredient).HasMaxLength(200);
+            entity.Property(m => m.Dose).HasMaxLength(50).IsRequired();
+            entity.Property(m => m.DoseUnit).HasMaxLength(20).IsRequired();
+
             // Добавляем дефолтное значение для времени приема
             entity.Property(m => m.IntakeTimes)
                 .HasColumnType("time without time zone[]")
@@ -54,6 +60,11 @@ public class AppDbContext : IdentityDbContext<AppUser>
                 .WithMany()
                 .HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            // Ограничение длины для UserId (450 — стандарт Identity)
+            entity.Property(e => e.UserId)
+                .HasMaxLength(450)
+                .IsRequired();
 
             // Если удаляем препарат, его события тоже удаляются
             entity.HasOne(x => x.Medication)

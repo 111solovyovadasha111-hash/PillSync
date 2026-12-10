@@ -8,9 +8,9 @@ namespace PillSync.Api.Services;
 public class MedicationService : IMedicationService
 {
     private readonly AppDbContext _context;
-    private readonly ScheduleService _scheduleService;
+    private readonly IScheduleService _scheduleService;
 
-    public MedicationService(AppDbContext context, ScheduleService scheduleService)
+    public MedicationService(AppDbContext context, IScheduleService scheduleService)
     {
         _context = context;
         _scheduleService = scheduleService;

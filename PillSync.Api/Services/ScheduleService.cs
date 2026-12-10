@@ -4,10 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PillSync.Api.Services;
 
-public class ScheduleService
+public class ScheduleService : IScheduleService
 {
     private readonly AppDbContext _context;
     private readonly ILogger<ScheduleService> _logger;
+    private static readonly TimeSpan EkbOffset = TimeSpan.FromHours(5);
 
     public ScheduleService(AppDbContext context, ILogger<ScheduleService> logger)
     {
@@ -55,8 +56,9 @@ public class ScheduleService
             // Создаём события на этот день для каждого указанного времени
             foreach (var time in intakeTimes)
             {
-                var scheduledTime = currentDate.Add(time.ToTimeSpan());
-                
+                // Пользователь вводит время по Екатеринбургу (MVP). Переводим в UTC для хранения в базе.
+                var scheduledTime = currentDate.Add(time.ToTimeSpan()).Subtract(EkbOffset);
+                 
                 // Проверяем, нет ли уже такого события (защита от дублей)
                 bool exists = await _context.DoseEvents.AnyAsync(e => 
                     e.MedicationId == medication.Id && 

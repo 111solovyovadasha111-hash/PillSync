@@ -2,7 +2,7 @@ namespace PillSync.Api.Models;
 
 public class DoseEvent
 {
-    public int Id { get; set; }
+    public int Id { get; set; } // Уникальный номер самого приема как события
     
     public string UserId { get; set; } = string.Empty; // Владелец (для изоляции данных)
     
