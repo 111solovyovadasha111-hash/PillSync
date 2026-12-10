@@ -33,7 +33,7 @@ public class ScheduleService : IScheduleService
 
         // Если пользователь не указал время (например, старые данные или пустой список), 
         // ставим дефолтное время (например, 09:00)
-        if (intakeTimes == null || intakeTimes.Count == 0)
+        if (intakeTimes.Count == 0)
         {
             intakeTimes = new List<TimeOnly> { new TimeOnly(9, 0) };
         }
@@ -41,7 +41,7 @@ public class ScheduleService : IScheduleService
         var eventsToCreate = new List<DoseEvent>();
 
         // Проходим по дням вперёд
-        for (int i = 0; i < daysAhead; i++)
+        for (var i = 0; i < daysAhead; i++)
         {
             var currentDate = startDate.AddDays(i);
 
@@ -60,7 +60,7 @@ public class ScheduleService : IScheduleService
                 var scheduledTime = currentDate.Add(time.ToTimeSpan()).Subtract(EkbOffset);
                  
                 // Проверяем, нет ли уже такого события (защита от дублей)
-                bool exists = await _context.DoseEvents.AnyAsync(e => 
+                var exists = await _context.DoseEvents.AnyAsync(e => 
                     e.MedicationId == medication.Id && 
                     e.ScheduledAt == scheduledTime);
 
@@ -78,7 +78,7 @@ public class ScheduleService : IScheduleService
             }
         }
 
-        if (eventsToCreate.Any())
+        if (eventsToCreate.Count != 0)
         {
             _context.DoseEvents.AddRange(eventsToCreate);
             await _context.SaveChangesAsync();
@@ -87,7 +87,7 @@ public class ScheduleService : IScheduleService
     }
 
     // Проверка, подходит ли текущий день под частоту (Каждый день, Каждые N дней и т.д.)
-    private bool IsDayMatchingFrequency(Medication med, DateTime startDate, DateTime currentDate)
+    private static bool IsDayMatchingFrequency(Medication med, DateTime startDate, DateTime currentDate)
     {
         var daysDiff = (currentDate - startDate).Days;
 
@@ -112,7 +112,7 @@ public class ScheduleService : IScheduleService
                         && e.ScheduledAt > now)
             .ToListAsync();
 
-        if (futureEvents.Any())
+        if (futureEvents.Count != 0)
         {
             _context.DoseEvents.RemoveRange(futureEvents);
             await _context.SaveChangesAsync();

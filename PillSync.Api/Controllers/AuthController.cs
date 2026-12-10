@@ -203,7 +203,7 @@ public class AuthController : ControllerBase
 
     private string GenerateJwtToken(AppUser user)
     {
-        // Берем настройки из appsettings.json (те самые, что мы добавляли вчера)
+        // Берем настройки из appsettings.json
         var jwtKey = _configuration["Jwt:Key"] ?? throw new Exception("JWT Key не найден");
         var jwtIssuer = _configuration["Jwt:Issuer"] ?? "PillSync";
         var jwtAudience = _configuration["Jwt:Audience"] ?? "PillSync";
@@ -214,7 +214,7 @@ public class AuthController : ControllerBase
         // В токен кладем ID пользователя (ClaimTypes.NameIdentifier)
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, user.Id), // Вот тут ID, который мы будем брать из JWT!
+            new Claim(ClaimTypes.NameIdentifier, user.Id), // Вот тут ID, который мы будем брать из JWT
             new Claim(ClaimTypes.Email, user.Email!)
         };
 
