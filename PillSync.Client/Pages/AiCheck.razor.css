@@ -1,0 +1,205 @@
+/* Общий контейнер */
+.chat-container {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 100px);
+}
+
+.chat-header h2 {
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    margin: 8px 0 16px 0;
+}
+
+/* Шапка экрана выбора лекарств */
+.sub-header {
+    display: flex;
+    align-items: center;
+    position: relative;
+    padding: 8px 0;
+    margin-bottom: 16px;
+}
+
+.back-btn {
+    background: none;
+    border: none;
+    font-size: 22px;
+    cursor: pointer;
+    padding: 0 8px;
+}
+
+.sub-header h3 {
+    flex: 1;
+    text-align: center;
+    font-size: 18px;
+    margin: 0;
+    margin-right: 30px; /* для компенсации кнопки назад */
+}
+
+/* Список лекарств для выбора */
+.select-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.med-select-card {
+    background-color: #FFFFFF;
+    border: 1px solid #EAEAEA;
+    border-radius: 14px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+/* Выбранное лекарство (Заливка фиолетовым как на макете!) */
+.med-select-card.selected {
+    background-color: #D2B8FF; /* Светло-фиолетовый фон выбора */
+    border-color: #6C27FF;
+}
+
+.med-name {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+    color: #222;
+}
+
+.med-dose {
+    display: block;
+    font-size: 12px;
+    color: #777;
+    margin-top: 2px;
+}
+
+/* Кнопка "Продолжить" */
+.select-footer {
+    padding-top: 12px;
+}
+
+.btn-primary {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background-color: #6C27FF;
+    color: white;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+/* Полупрозрачная кнопка, когда выбрано меньше 2 лекарств */
+.btn-primary.disabled {
+    background-color: #CBB4F8;
+    cursor: not-allowed;
+}
+
+/* 4 Быстрые кнопки в чате */
+.quick-prompts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.prompt-card {
+    background-color: #FFFFFF;
+    border: 1px solid #EBE4FB;
+    border-radius: 14px;
+    padding: 12px 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.prompt-title {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #2D2D2D;
+}
+
+.prompt-sub {
+    display: block;
+    font-size: 11px;
+    color: #8E8E93;
+    margin-top: 2px;
+}
+
+/* Сообщения */
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.message {
+    max-width: 82%;
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.user-message {
+    align-self: flex-end;
+    background-color: #6C27FF;
+    color: #FFFFFF;
+    border-bottom-right-radius: 4px;
+}
+
+.ai-message {
+    align-self: flex-start;
+    background-color: #F3EEFC;
+    color: #2D1452;
+    border-bottom-left-radius: 4px;
+}
+
+/* Анимация пульсирующих точек ИИ */
+.loading-bubble {
+    font-size: 20px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+/* Нижняя панель */
+.chat-bottom-bar {
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+.disclaimer {
+    font-size: 10px;
+    color: #BA7575;
+    text-align: center;
+    margin-bottom: 8px;
+}
+
+.input-wrapper {
+    display: flex;
+    background-color: #FFFFFF;
+    border: 1px solid #E5E5EA;
+    border-radius: 24px;
+    padding: 4px 6px 4px 14px;
+}
+
+.chat-input {
+    flex: 1;
+    border: none;
+    outline: none;
+}
+
+.send-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: #6C27FF;
+    color: white;
+    border: none;
+    font-weight: bold;
+}

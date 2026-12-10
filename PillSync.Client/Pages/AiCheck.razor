@@ -1,3 +1,171 @@
 @page "/"
 
-<h3>Экран ИИ-чата</h3>
+<div class="chat-container">
+
+    @* ================= ВАРИАНТ 1: ЭКРАН ВЫБОРА ЛЕКАРСТВ ================= *@
+    @if (isSelectingMeds)
+    {
+        <header class="sub-header">
+            <button class="back-btn" @onclick="CancelSelection">←</button>
+            <h3>Текущие препараты</h3>
+        </header>
+
+        <div class="select-list">
+            @if (myMedications.Count == 0)
+            {
+                <div class="empty-state">
+                    <p>Пока препаратов нет</p>
+                </div>
+            }
+            else
+            {
+                @foreach (var med in myMedications)
+                {
+                    bool isSelected = selectedMeds.Contains(med.Name);
+                    <div class="med-select-card @(isSelected ? "selected" : "")" 
+                         @onclick="() => ToggleMedication(med.Name)">
+                        <div class="med-info">
+                            <span class="med-name">@med.Name</span>
+                            <span class="med-dose">@med.Dose</span>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="select-footer">
+            <!-- Кнопка активна ТОЛЬКО если выбрано 2 или более препарата -->
+            <button class="btn-primary @(selectedMeds.Count < 2 ? "disabled" : "")" 
+                    disabled="@(selectedMeds.Count < 2)" 
+                    @onclick="SendSelectedToAi">
+                Продолжить
+            </button>
+        </div>
+    }
+
+    @* ================= ВАРИАНТ 2: ЭКРАН САМОГО ЧАТА ================= *@
+    else
+    {
+        <header class="chat-header">
+            <h2>PillSync Chat</h2>
+        </header>
+
+        <div class="chat-messages">
+            <!-- 4 Быстрые кнопки из вашего нового макета -->
+            @if (messages.Count == 0)
+            {
+                <div class="quick-prompts">
+                    <button class="prompt-card" @onclick="StartMedSelection">
+                        <span class="prompt-title">Проверить мой курс</span>
+                        <span class="prompt-sub">Анализ совместимости всех добавленных препаратов</span>
+                    </button>
+                    <button class="prompt-card">
+                        <span class="prompt-title">Добавить препарат к курсу</span>
+                        <span class="prompt-sub">Можно ли сочетать разовый препарат с моим курсом</span>
+                    </button>
+                    <button class="prompt-card">
+                        <span class="prompt-title">Узнать время приёма</span>
+                        <span class="prompt-sub">Натощак, в часах или после, правильные интервалы</span>
+                    </button>
+                    <button class="prompt-card">
+                        <span class="prompt-title">Проверить ограничения</span>
+                        <span class="prompt-sub">Совместимость с алкоголем, курением и особой пищей</span>
+                    </button>
+                </div>
+            }
+
+            <!-- История сообщений -->
+            @foreach (var msg in messages)
+            {
+                <div class="message @(msg.IsUser ? "user-message" : "ai-message")">
+                    @msg.Text
+                </div>
+            }
+
+            <!-- Состояние загрузки ИИ (пульсирующие точки) -->
+            @if (isAiThinking)
+            {
+                <div class="message ai-message loading-bubble">
+                    <span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>
+                </div>
+            }
+        </div>
+
+        <!-- Нижняя зона: дисклеймер и поле ввода -->
+        <div class="chat-bottom-bar">
+            <p class="disclaimer">
+                Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.
+            </p>
+
+            <div class="input-wrapper">
+                <input type="text" placeholder="Что бы вы хотели спросить?" class="chat-input" />
+                <button class="send-btn">↑</button>
+            </div>
+        </div>
+    }
+
+</div>
+
+@code {
+    // Состояния интерфейса
+    private bool isSelectingMeds = false;
+    private bool isAiThinking = false;
+
+    // Временная база препаратов (демо)
+    public class MedItem { public string Name { get; set; } public string Dose { get; set; } }
+    private List<MedItem> myMedications = new()
+    {
+        new MedItem { Name = "Препарат А", Dose = "100 мг, Каждый день" },
+        new MedItem { Name = "Препарат В", Dose = "10 мг, Каждые 2 дня" },
+        new MedItem { Name = "Препарат С", Dose = "150 мл, Каждый день" }
+    };
+
+    // Список выбранных пользователем лекарств
+    private HashSet<string> selectedMeds = new();
+
+    // Сообщения чата
+    public class ChatMessage { public string Text { get; set; } public bool IsUser { get; set; } }
+    private List<ChatMessage> messages = new();
+
+    // 1. Нажали "Проверить мой курс"
+    private void StartMedSelection()
+    {
+        selectedMeds.Clear();
+        isSelectingMeds = true;
+    }
+
+    private void CancelSelection() => isSelectingMeds = false;
+
+    // 2. Выбор карточки препарата (клик)
+    private void ToggleMedication(string name)
+    {
+        if (selectedMeds.Contains(name))
+            selectedMeds.Remove(name);
+        else
+            selectedMeds.Add(name);
+    }
+
+    // 3. Нажали "Продолжить" -> Запуск ИИ
+    private async Task SendSelectedToAi()
+    {
+        isSelectingMeds = false; // Возвращаемся в чат
+
+        // Составляем фразу пользователя
+        string medListString = string.Join(" и ", selectedMeds);
+        messages.Add(new ChatMessage { Text = $"Проверь совместимость: {medListString}", IsUser = true });
+
+        // Включаем статус "ИИ думает..."
+        isAiThinking = true;
+        StateHasChanged();
+
+        // Симулируем задержку сети 2.5 секунды
+        await Task.Delay(2500);
+
+        // ИИ выдает ответ!
+        isAiThinking = false;
+        messages.Add(new ChatMessage { 
+            Text = $"Совместный прием {medListString} допустим, но рекомендуется разнести по времени минимум на 2 часа.", 
+            IsUser = false 
+        });
+    }
+}

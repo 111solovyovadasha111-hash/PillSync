@@ -1,39 +1,39 @@
-/* Сама белая панель меню, прибитая к низу экрана */
+/* Панель меню внизу */
 .bottom-nav {
     position: fixed;
     bottom: 0;
     left: 50%;
-    transform: translateX(-50%); /* центрирование */
+    transform: translateX(-50%);
     width: 100%;
-    max-width: 480px;            /* ширина как у контейнера мобилки */
+    max-width: 480px;
     height: 70px;
     background-color: #FFFFFF;
     display: flex;
     justify-content: space-around;
     align-items: center;
-    border-top: 1px solid #F0F0F0;
-    padding: 0 10px;
+    border-top: 1px solid #ECECEC;
+    padding: 0 8px;
     z-index: 1000;
 }
 
-/* Обычное (неактивное) состояние вкладки */
-.nav-item {
+/* Обычная кнопка (ссылка) */
+::deep .nav-item {
     display: flex;
     align-items: center;
     justify-content: center;
-    text-decoration: none;
-    color: #4A4A4A;              /* темно-серый цвет текста */
+    text-decoration: none !important; /* Убираем синее подчеркивание */
+    color: #666666 !important;         /* Серый цвет для неактивных */
     font-size: 14px;
     font-weight: 500;
-    padding: 10px 14px;
+    padding: 10px 16px;
     border-radius: 12px;
     transition: all 0.2s ease-in-out;
 }
 
-/* Активное состояние! (То самое фиолетовое, как в вашей Figma) */
-.nav-item.active {
-    background-color: #6C27FF;   /* основной фиолетовый */
-    color: #FFFFFF !important;   /* белый текст */
+/* Активная выбранная кнопка (фиолетовая) */
+::deep .nav-item.active {
+    background-color: #6C27FF !important; /* Фиолетовый фон */
+    color: #FFFFFF !important;            /* Белый текст */
     font-weight: 600;
-    box-shadow: 0 4px 12px rgba(108, 39, 255, 0.3); /* мягкая тень */
+    box-shadow: 0 4px 12px rgba(108, 39, 255, 0.35);
 }
