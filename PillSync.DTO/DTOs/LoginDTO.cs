@@ -1,4 +1,4 @@
-namespace PillSync.Models.Dtos;
+namespace PillSync.Dtos;
 
 public class LoginDto
 {
