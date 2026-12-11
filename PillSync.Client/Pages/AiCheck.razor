@@ -2,7 +2,7 @@
 
 <div class="chat-container">
 
-    @* ================= ЭКРАН ВЫБОРА ЛЕКАРСТВ (Сценарий 1) ================= *@
+    @* ЭКРАН ВЫБОРА ЛЕКАРСТВ*@
     @if (isSelectingMeds)
     {
         <header class="sub-header">
@@ -42,7 +42,7 @@
         </div>
     }
 
-    @* ================= ЭКРАН ЧАТА (Сценарии 1, 2 и обычный ввод) ================= *@
+    @* ЭКРАН ЧАТА *@
     else
     {
         <header class="chat-header">
@@ -125,7 +125,6 @@
 </div>
 
 @code {
-    // Режимы экрана
     private bool isSelectingMeds = false;
     private bool isAiThinking = false;
     private bool isWaitingForSingleMedInput = false; // Флаг: ждем ли мы название разового препарата
@@ -138,7 +137,7 @@
     { 
         public string Text { get; set; } 
         public bool IsUser { get; set; } 
-        public bool IsCustomPurple { get; set; } // Для фиолетовой плашки подсказки из макета
+        public bool IsCustomPurple { get; set; }
     }
     private List<ChatMessage> messages = new();
 
@@ -152,7 +151,7 @@
     };
     private HashSet<string> selectedMeds = new();
 
-    // ================= СЦЕНАРИЙ 1: ВЫБОР ИЗ СПИСКА =================
+    // ВЫБОР ИЗ СПИСКА
     private void StartMedSelection() { selectedMeds.Clear(); isSelectingMeds = true; }
     private void CancelSelection() => isSelectingMeds = false;
     private void ToggleMedication(string name)
@@ -169,27 +168,25 @@
         await SimulateAiResponse($"Совместный прием {medListString} допустим, но рекомендуется разнести по времени минимум на 2 часа.");
     }
 
-    // ================= СЦЕНАРИЙ 2: ДОБАВИТЬ РАЗОВЫЙ ПРЕПАРАТ =================
+    // ДОБАВИТЬ РАЗОВЫЙ ПРЕПАРАТ
     private void StartSingleMedScenario()
     {
-        // 1. Добавляем серую плашку с темой
+        // Добавляем серую плашку с темой
         messages.Add(new ChatMessage { 
             Text = "Можно ли выпить разовый препарат с моим курсом", 
             IsUser = false 
         });
 
-        // 2. Добавляем фиолетовое сообщение бота с призывом к действию (как на кадре 2)
+        // Добавляем фиолетовое сообщение бота с призывом к действию
         messages.Add(new ChatMessage { 
             Text = "Введите название препарата", 
             IsUser = false, 
             IsCustomPurple = true 
         });
 
-        // Запоминаем, что следующий введенный текст — это название лекарства
         isWaitingForSingleMedInput = true;
     }
 
-    // ================= ОТПРАВКА СООБЩЕНИЯ (Кнопка стрелочки или Enter) =================
     private async Task SendMessage()
     {
         if (string.IsNullOrWhiteSpace(currentInputText)) return;
@@ -197,25 +194,23 @@
         string userText = currentInputText.Trim();
         currentInputText = ""; // Очищаем поле ввода
 
-        // Выводим сообщение пользователя в чат (Кадр 4)
+        // Выводим сообщение пользователя в чат
         messages.Add(new ChatMessage { Text = userText, IsUser = true });
 
-        // Если это был ответ на сценарий №2:
         if (isWaitingForSingleMedInput)
         {
-            isWaitingForSingleMedInput = false; // сбрасываем ожидание
+            isWaitingForSingleMedInput = false;
 
-            // Ответ ИИ (Кадр 5)
             await SimulateAiResponse($"Препарат «{userText}» полностью совместим с вашим текущим курсом лечения. Побочных эффектов не обнаружено.");
         }
         else
         {
-            // Если пользователь просто написал любой произвольный текст
+            // Если пользователь просто написал любой рандомный текст
             await SimulateAiResponse($"Я проанализировал ваш запрос «{userText}». Противопоказаний не найдено.");
         }
     }
 
-    // Отправка по нажатию кнопки Enter на физической клавиатуре
+    // Отправка по нажатию кнопки Enter
     private async Task HandleKeyDown(KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
@@ -224,13 +219,13 @@
         }
     }
 
-    // Имитация ожидания ответа ИИ
+    // Имитация ожидания ai
     private async Task SimulateAiResponse(string answerText)
     {
         isAiThinking = true;
         StateHasChanged();
 
-        await Task.Delay(2000); // ИИ думает 2 секунды
+        await Task.Delay(2000);
 
         isAiThinking = false;
         messages.Add(new ChatMessage { Text = answerText, IsUser = false });
