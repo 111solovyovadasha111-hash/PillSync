@@ -2,7 +2,7 @@
 
 <div class="chat-container">
 
-    @* Экран выбораа лекарств *@
+    @* ================= ЭКРАН ВЫБОРА ЛЕКАРСТВ (Сценарий 1) ================= *@
     @if (isSelectingMeds)
     {
         <header class="sub-header">
@@ -42,7 +42,7 @@
         </div>
     }
 
-    @* Экран самого чата*@
+    @* ================= ЭКРАН ЧАТА (Сценарии 1, 2 и обычный ввод) ================= *@
     else
     {
         <header class="chat-header">
@@ -50,22 +50,29 @@
         </header>
 
         <div class="chat-messages">
-            <!-- быстрый старат -->
+            <!-- 4 Быстрые кнопки (показываются, если чат еще пуст) -->
             @if (messages.Count == 0)
             {
                 <div class="quick-prompts">
+                    <!-- Кнопка 1 -->
                     <button class="prompt-card" @onclick="StartMedSelection">
                         <span class="prompt-title">Проверить мой курс</span>
                         <span class="prompt-sub">Анализ совместимости всех добавленных препаратов</span>
                     </button>
-                    <button class="prompt-card">
+
+                    <!-- Кнопка 2 (НАША НОВАЯ КНОПКА!) -->
+                    <button class="prompt-card" @onclick="StartSingleMedScenario">
                         <span class="prompt-title">Добавить препарат к курсу</span>
-                        <span class="prompt-sub">Можно ли сочетать разовый препарат с моим курсом</span>
+                        <span class="prompt-sub">Можно ли выпить разовый препарат с моим курсом</span>
                     </button>
+
+                    <!-- Кнопка 3 -->
                     <button class="prompt-card">
                         <span class="prompt-title">Узнать время приёма</span>
                         <span class="prompt-sub">Натощак, в часах или после, правильные интервалы</span>
                     </button>
+
+                    <!-- Кнопка 4 -->
                     <button class="prompt-card">
                         <span class="prompt-title">Проверить ограничения</span>
                         <span class="prompt-sub">Совместимость с алкоголем, курением и особой пищей</span>
@@ -73,15 +80,15 @@
                 </div>
             }
 
-            <!-- История сообщений -->
+            <!-- История сообщений чата -->
             @foreach (var msg in messages)
             {
-                <div class="message @(msg.IsUser ? "user-message" : "ai-message")">
+                <div class="message @(msg.IsUser ? "user-message" : "ai-message") @(msg.IsCustomPurple ? "purple-prompt" : "")">
                     @msg.Text
                 </div>
             }
 
-            <!-- Состояние загрузки ИИ -->
+            <!-- Анимация ожидания ИИ -->
             @if (isAiThinking)
             {
                 <div class="message ai-message loading-bubble">
@@ -90,15 +97,27 @@
             }
         </div>
 
-        <!-- дисклеймер и поле ввода -->
+        <!-- Нижняя панель: дисклеймер и живое поле ввода -->
         <div class="chat-bottom-bar">
             <p class="disclaimer">
                 Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.
             </p>
 
             <div class="input-wrapper">
-                <input type="text" placeholder="Что бы вы хотели спросить?" class="chat-input" />
-                <button class="send-btn">↑</button>
+                <!-- Иконки камеры и галереи из вашей Figma -->
+                <button class="media-btn" title="Камера">📷</button>
+                <button class="media-btn" title="Галерея">🖼️</button>
+
+                <!-- Поле ввода текста -->
+                <input type="text" 
+                       placeholder="Что бы вы хотели спросить?" 
+                       class="chat-input" 
+                       @bind="currentInputText" 
+                       @bind:event="oninput" 
+                       @onkeydown="HandleKeyDown" />
+
+                <!-- Кнопка отправки сообщения -->
+                <button class="send-btn" @onclick="SendMessage">↑</button>
             </div>
         </div>
     }
@@ -106,9 +125,24 @@
 </div>
 
 @code {
+    // Режимы экрана
     private bool isSelectingMeds = false;
     private bool isAiThinking = false;
+    private bool isWaitingForSingleMedInput = false; // Флаг: ждем ли мы название разового препарата
 
+    // Поле ввода текста
+    private string currentInputText = "";
+
+    // Модель сообщений
+    public class ChatMessage 
+    { 
+        public string Text { get; set; } 
+        public bool IsUser { get; set; } 
+        public bool IsCustomPurple { get; set; } // Для фиолетовой плашки подсказки из макета
+    }
+    private List<ChatMessage> messages = new();
+
+    // Временная база лекарств
     public class MedItem { public string Name { get; set; } public string Dose { get; set; } }
     private List<MedItem> myMedications = new()
     {
@@ -116,44 +150,89 @@
         new MedItem { Name = "Препарат В", Dose = "10 мг, Каждые 2 дня" },
         new MedItem { Name = "Препарат С", Dose = "150 мл, Каждый день" }
     };
-
     private HashSet<string> selectedMeds = new();
 
-    public class ChatMessage { public string Text { get; set; } public bool IsUser { get; set; } }
-    private List<ChatMessage> messages = new();
-
-    private void StartMedSelection()
-    {
-        selectedMeds.Clear();
-        isSelectingMeds = true;
-    }
-
+    // ================= СЦЕНАРИЙ 1: ВЫБОР ИЗ СПИСКА =================
+    private void StartMedSelection() { selectedMeds.Clear(); isSelectingMeds = true; }
     private void CancelSelection() => isSelectingMeds = false;
-
     private void ToggleMedication(string name)
     {
-        if (selectedMeds.Contains(name))
-            selectedMeds.Remove(name);
-        else
-            selectedMeds.Add(name);
+        if (selectedMeds.Contains(name)) selectedMeds.Remove(name);
+        else selectedMeds.Add(name);
     }
-
     private async Task SendSelectedToAi()
     {
         isSelectingMeds = false;
-
         string medListString = string.Join(" и ", selectedMeds);
         messages.Add(new ChatMessage { Text = $"Проверь совместимость: {medListString}", IsUser = true });
 
+        await SimulateAiResponse($"Совместный прием {medListString} допустим, но рекомендуется разнести по времени минимум на 2 часа.");
+    }
+
+    // ================= СЦЕНАРИЙ 2: ДОБАВИТЬ РАЗОВЫЙ ПРЕПАРАТ =================
+    private void StartSingleMedScenario()
+    {
+        // 1. Добавляем серую плашку с темой
+        messages.Add(new ChatMessage { 
+            Text = "Можно ли выпить разовый препарат с моим курсом", 
+            IsUser = false 
+        });
+
+        // 2. Добавляем фиолетовое сообщение бота с призывом к действию (как на кадре 2)
+        messages.Add(new ChatMessage { 
+            Text = "Введите название препарата", 
+            IsUser = false, 
+            IsCustomPurple = true 
+        });
+
+        // Запоминаем, что следующий введенный текст — это название лекарства
+        isWaitingForSingleMedInput = true;
+    }
+
+    // ================= ОТПРАВКА СООБЩЕНИЯ (Кнопка стрелочки или Enter) =================
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(currentInputText)) return;
+
+        string userText = currentInputText.Trim();
+        currentInputText = ""; // Очищаем поле ввода
+
+        // Выводим сообщение пользователя в чат (Кадр 4)
+        messages.Add(new ChatMessage { Text = userText, IsUser = true });
+
+        // Если это был ответ на сценарий №2:
+        if (isWaitingForSingleMedInput)
+        {
+            isWaitingForSingleMedInput = false; // сбрасываем ожидание
+
+            // Ответ ИИ (Кадр 5)
+            await SimulateAiResponse($"Препарат «{userText}» полностью совместим с вашим текущим курсом лечения. Побочных эффектов не обнаружено.");
+        }
+        else
+        {
+            // Если пользователь просто написал любой произвольный текст
+            await SimulateAiResponse($"Я проанализировал ваш запрос «{userText}». Противопоказаний не найдено.");
+        }
+    }
+
+    // Отправка по нажатию кнопки Enter на физической клавиатуре
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SendMessage();
+        }
+    }
+
+    // Имитация ожидания ответа ИИ
+    private async Task SimulateAiResponse(string answerText)
+    {
         isAiThinking = true;
         StateHasChanged();
 
-        await Task.Delay(2500);
+        await Task.Delay(2000); // ИИ думает 2 секунды
 
         isAiThinking = false;
-        messages.Add(new ChatMessage { 
-            Text = $"Совместный прием {medListString} допустим, но рекомендуется разнести по времени минимум на 2 часа.", 
-            IsUser = false 
-        });
+        messages.Add(new ChatMessage { Text = answerText, IsUser = false });
     }
 }
