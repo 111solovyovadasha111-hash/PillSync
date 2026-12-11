@@ -1,3 +1,168 @@
 @page "/settings"
 
-<h3>Экран Настроек</h3>
+<div class="settings-container">
+    <header class="settings-header">
+        <h2 class="settings-title">Настройки</h2>
+    </header>
+
+    <div class="settings-content">
+        <div class="section-label">Профиль</div>
+
+        <!-- Поле: Имя -->
+        <div class="field-card">
+            <span class="field-caption">Имя</span>
+            <input type="text" 
+                   class="field-input" 
+                   placeholder="Заполнить" 
+                   @bind="profileName" 
+                   @bind:event="oninput"
+                   @onblur="CheckAndSave" 
+                   @onkeydown="HandleKeyDown" />
+        </div>
+
+        <!-- Поле: Возраст -->
+        <div class="field-card">
+            <span class="field-caption">Возраст</span>
+            <input type="text" 
+                   class="field-input" 
+                   placeholder="Заполнить" 
+                   @bind="profileAge" 
+                   @bind:event="oninput"
+                   @onblur="CheckAndSave" 
+                   @onkeydown="HandleKeyDown" />
+        </div>
+
+        <!-- Поле: Пол -->
+        <div class="field-card">
+            <span class="field-caption">Пол</span>
+            <input type="text" 
+                   class="field-input" 
+                   placeholder="Заполнить" 
+                   @bind="profileGender" 
+                   @bind:event="oninput"
+                   @onblur="CheckAndSave" 
+                   @onkeydown="HandleKeyDown" />
+        </div>
+
+        <!-- Поле: Вес -->
+        <div class="field-card">
+            <span class="field-caption">Вес</span>
+            <input type="text" 
+                   class="field-input" 
+                   placeholder="Заполнить" 
+                   @bind="profileWeight" 
+                   @bind:event="oninput"
+                   @onblur="CheckAndSave" 
+                   @onkeydown="HandleKeyDown" />
+        </div>
+
+        <!-- Поле: Хронические заболевания -->
+        <div class="field-card">
+            <span class="field-caption">Хронические заболевания</span>
+            <input type="text" 
+                   class="field-input" 
+                   placeholder="Добавить" 
+                   @bind="profileDiseases" 
+                   @bind:event="oninput"
+                   @onblur="CheckAndSave" 
+                   @onkeydown="HandleKeyDown" />
+        </div>
+
+        <div class="section-label mt-16">Настройки приложения</div>
+
+        <!-- Тумблер: теперь он переключается тихо и без плашек -->
+        <div class="field-card switch-card">
+            <span class="switch-title">Напоминание о приёме препаратов</span>
+            <label class="toggle-switch">
+                <input type="checkbox" @bind="isRemindersEnabled" />
+                <span class="slider"></span>
+            </label>
+        </div>
+
+        <!-- Зона всплывающего уведомления "Данные сохранены" -->
+        <div class="toast-wrapper">
+            @if (showSavedToast)
+            {
+                <div class="saved-toast">
+                    <span>Данные сохранены</span>
+                </div>
+            }
+        </div>
+
+    </div>
+</div>
+
+@code {
+    // Поля профиля
+    private string profileName = "";
+    private string profileAge = "";
+    private string profileGender = "";
+    private string profileWeight = "";
+    private string profileDiseases = "";
+    
+    // Тумблер (включен по умолчанию)
+    private bool isRemindersEnabled = true;
+
+    // Память программы только для текстовых полей
+    private string savedName = "";
+    private string savedAge = "";
+    private string savedGender = "";
+    private string savedWeight = "";
+    private string savedDiseases = "";
+
+    // Состояние плашки
+    private bool showSavedToast = false;
+    private CancellationTokenSource? toastCts;
+
+    // Проверяем изменения только в текстовых полях профиля
+    private async Task CheckAndSave()
+    {
+        bool hasChanges = 
+            profileName != savedName ||
+            profileAge != savedAge ||
+            profileGender != savedGender ||
+            profileWeight != savedWeight ||
+            profileDiseases != savedDiseases;
+
+        if (!hasChanges)
+        {
+            return;
+        }
+
+        // Обновляем память
+        savedName = profileName;
+        savedAge = profileAge;
+        savedGender = profileGender;
+        savedWeight = profileWeight;
+        savedDiseases = profileDiseases;
+
+        // Показываем зеленую плашку
+        await TriggerToast();
+    }
+
+    private async Task TriggerToast()
+    {
+        toastCts?.Cancel();
+        toastCts = new CancellationTokenSource();
+        var token = toastCts.Token;
+
+        showSavedToast = true;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(2500, token);
+            showSavedToast = false;
+            StateHasChanged();
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await CheckAndSave();
+        }
+    }
+}
