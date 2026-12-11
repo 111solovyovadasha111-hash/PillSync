@@ -1,5 +1,5 @@
-﻿using PillSync.Api.Ai;
-using PillSync.Api.Models;
+﻿using PillSync.Ai.Dto;
+using PillSync.Models;
 namespace PillSync.Tests.Ai;
 
 public class ProductAggregateTests

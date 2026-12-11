@@ -1,5 +1,5 @@
-﻿using PillSync.Api.Ai;
-using PillSync.Api.Models;
+﻿using PillSync.Ai;
+using PillSync.Models;
 using Xunit;
 
 namespace PillSync.Tests.Ai;

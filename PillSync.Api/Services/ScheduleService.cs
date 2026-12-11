@@ -1,5 +1,5 @@
 using PillSync.Api.Data;
-using PillSync.Api.Models;
+using PillSync.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace PillSync.Api.Services;
