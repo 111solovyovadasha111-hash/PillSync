@@ -2,7 +2,7 @@
 
 <div class="chat-container">
 
-    @* ================= ВАРИАНТ 1: ЭКРАН ВЫБОРА ЛЕКАРСТВ ================= *@
+    @* Экран выбораа лекарств *@
     @if (isSelectingMeds)
     {
         <header class="sub-header">
@@ -34,7 +34,6 @@
         </div>
 
         <div class="select-footer">
-            <!-- Кнопка активна ТОЛЬКО если выбрано 2 или более препарата -->
             <button class="btn-primary @(selectedMeds.Count < 2 ? "disabled" : "")" 
                     disabled="@(selectedMeds.Count < 2)" 
                     @onclick="SendSelectedToAi">
@@ -43,7 +42,7 @@
         </div>
     }
 
-    @* ================= ВАРИАНТ 2: ЭКРАН САМОГО ЧАТА ================= *@
+    @* Экран самого чата*@
     else
     {
         <header class="chat-header">
@@ -51,7 +50,7 @@
         </header>
 
         <div class="chat-messages">
-            <!-- 4 Быстрые кнопки из вашего нового макета -->
+            <!-- быстрый старат -->
             @if (messages.Count == 0)
             {
                 <div class="quick-prompts">
@@ -82,7 +81,7 @@
                 </div>
             }
 
-            <!-- Состояние загрузки ИИ (пульсирующие точки) -->
+            <!-- Состояние загрузки ИИ -->
             @if (isAiThinking)
             {
                 <div class="message ai-message loading-bubble">
@@ -91,7 +90,7 @@
             }
         </div>
 
-        <!-- Нижняя зона: дисклеймер и поле ввода -->
+        <!-- дисклеймер и поле ввода -->
         <div class="chat-bottom-bar">
             <p class="disclaimer">
                 Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.
@@ -107,11 +106,9 @@
 </div>
 
 @code {
-    // Состояния интерфейса
     private bool isSelectingMeds = false;
     private bool isAiThinking = false;
 
-    // Временная база препаратов (демо)
     public class MedItem { public string Name { get; set; } public string Dose { get; set; } }
     private List<MedItem> myMedications = new()
     {
@@ -120,14 +117,11 @@
         new MedItem { Name = "Препарат С", Dose = "150 мл, Каждый день" }
     };
 
-    // Список выбранных пользователем лекарств
     private HashSet<string> selectedMeds = new();
 
-    // Сообщения чата
     public class ChatMessage { public string Text { get; set; } public bool IsUser { get; set; } }
     private List<ChatMessage> messages = new();
 
-    // 1. Нажали "Проверить мой курс"
     private void StartMedSelection()
     {
         selectedMeds.Clear();
@@ -136,7 +130,6 @@
 
     private void CancelSelection() => isSelectingMeds = false;
 
-    // 2. Выбор карточки препарата (клик)
     private void ToggleMedication(string name)
     {
         if (selectedMeds.Contains(name))
@@ -145,23 +138,18 @@
             selectedMeds.Add(name);
     }
 
-    // 3. Нажали "Продолжить" -> Запуск ИИ
     private async Task SendSelectedToAi()
     {
-        isSelectingMeds = false; // Возвращаемся в чат
+        isSelectingMeds = false;
 
-        // Составляем фразу пользователя
         string medListString = string.Join(" и ", selectedMeds);
         messages.Add(new ChatMessage { Text = $"Проверь совместимость: {medListString}", IsUser = true });
 
-        // Включаем статус "ИИ думает..."
         isAiThinking = true;
         StateHasChanged();
 
-        // Симулируем задержку сети 2.5 секунды
         await Task.Delay(2500);
 
-        // ИИ выдает ответ!
         isAiThinking = false;
         messages.Add(new ChatMessage { 
             Text = $"Совместный прием {medListString} допустим, но рекомендуется разнести по времени минимум на 2 часа.", 
