@@ -1,4 +1,5 @@
 ﻿using PillSync.Api.Ai.Dto;
+using PillSync.Api.Ai.Pairs;
 using PillSync.Api.Models;
 using PillSync.Api.Services;
 

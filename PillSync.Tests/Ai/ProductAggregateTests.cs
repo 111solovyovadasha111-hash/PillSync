@@ -1,4 +1,4 @@
-﻿using PillSync.Api.Ai;
+﻿using PillSync.Api.Ai.Products;
 using PillSync.Api.Models;
 namespace PillSync.Tests.Ai;
 

@@ -1,4 +1,4 @@
-﻿using PillSync.Api.Ai;
+﻿using PillSync.Api.Ai.Meals;
 using PillSync.Api.Models;
 using Xunit;
 

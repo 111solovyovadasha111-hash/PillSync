@@ -8,6 +8,8 @@ using PillSync.Api.Models;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using PillSync.Api.Services;
+using PillSync.Api.Ai.Meals;
+using PillSync.Api.Ai.Products;
 
 namespace PillSync.Api.Controllers;
 

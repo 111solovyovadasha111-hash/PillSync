@@ -1,4 +1,5 @@
-﻿using PillSync.Api.Models;
+﻿using PillSync.Api.Ai.Products;
+using PillSync.Api.Models;
 using System.Text.Json.Serialization;
 
 namespace PillSync.Api.Ai.Dto;
@@ -18,7 +19,7 @@ public record MedicationInput(
     string? ActiveIngredient,
     string? Dose,
     string? DoseUnit,
-    IntakeSettings? Intake = null,
+    //IntakeSettings? Intake = null,
     ReleaseFormKind ReleaseForm = ReleaseFormKind.Unknown);
 
 public record DrugInteraction(

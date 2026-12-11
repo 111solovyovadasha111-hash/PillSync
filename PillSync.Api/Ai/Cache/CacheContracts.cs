@@ -1,4 +1,6 @@
 ﻿using PillSync.Api.Ai.Dto;
+using PillSync.Api.Ai.Meals;
+using PillSync.Api.Ai.Pairs;
 using PillSync.Api.Models;
 
 namespace PillSync.Api.Ai;
