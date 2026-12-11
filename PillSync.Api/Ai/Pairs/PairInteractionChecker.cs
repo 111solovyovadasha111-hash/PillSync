@@ -1,12 +1,6 @@
 ﻿using PillSync.Api.Ai.Dto;
-using PillSync.Api.Ai.Search;
 
 namespace PillSync.Api.Ai.Pairs;
-
-public interface IPairInteractionChecker
-{
-    Task<PairEvidence> CheckAsync(MedicationInput a, MedicationInput b, CancellationToken ct = default);
-}
 
 public sealed class PairInteractionChecker(
     ISearchApiClient search,

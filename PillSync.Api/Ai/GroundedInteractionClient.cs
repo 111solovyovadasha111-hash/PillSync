@@ -6,7 +6,8 @@ using PillSync.Api.Services;
 namespace PillSync.Api.Ai;
 
 public sealed class GroundedInteractionClient(
-    IGroundedSearchClient search,
+    ISearchApiClient search,
+    IPairInteractionChecker interactionChecker,
     ILogger<GroundedInteractionClient> log) : IYandexAiClient
 {
     public async Task<InteractionsResponse> CheckInteractionsAsync(
@@ -25,12 +26,12 @@ public sealed class GroundedInteractionClient(
 
         var found = new List<DrugInteraction>();
         var unresolved = new List<(string A, string B)>();
-       
+
         for (var i = 0; i < meds.Count; i++)
             for (var j = i + 1; j < meds.Count; j++)
             {
                 var (a, b) = (meds[i].Name, meds[j].Name);
-                var ev = await search.CheckPairAsync(meds[i], meds[j], ct);
+                var ev = await interactionChecker.CheckAsync(meds[i], meds[j], ct);
 
                 switch (ev.Verdict)
                 {

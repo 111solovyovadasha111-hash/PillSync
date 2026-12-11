@@ -1,15 +1,11 @@
-﻿using System.Text.RegularExpressions;
+﻿using PillSync.Api.Ai.Pairs;
+using System.Text.RegularExpressions;
 
 namespace PillSync.Api.Ai;
 
-public enum PairVerdict {
-    Contraindicated,
-    Caution,
-    NotFound,
-    Unclear
-}
 
-public record PairEvidence(PairVerdict Verdict, string Summary, string? SourceUrl);
+
+
 // перевод SearchAPI в вердикт о взаимодействии препаратов
 public static class SearchAnswerParser
 {

@@ -8,6 +8,7 @@ public class YandexAiOptions
     public string FolderId { get; set; } = "";
 
     public string BaseUrl { get; set; } = "https://llm.api.cloud.yandex.net/";
+    public string SearchBaseUrl { get; set; } = "https://searchapi.api.cloud.yandex.net/";
     public string Model { get; set; } = "yandexgpt";
     public string ModelVersion { get; set; } = "latest";
     public double Temperature { get; set; } = 0;

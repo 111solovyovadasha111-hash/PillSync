@@ -6,6 +6,8 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PillSync.Api.Ai;
 using PillSync.Api.Ai.Meals;
+using PillSync.Api.Ai.Pairs;
+using PillSync.Api.Ai.Search;
 using PillSync.Api.Data;
 using PillSync.Api.Data.Cache;
 using PillSync.Api.Models;
@@ -105,22 +107,20 @@ builder.Services.AddCors(options =>
 });
 
 // 7. Дашин код (AI)
-builder.Services.Configure<YandexAiOptions>(
-    builder.Configuration.GetSection(YandexAiOptions.SectionName));
+builder.Services.AddOptions<YandexAiOptions>()
+    .BindConfiguration(YandexAiOptions.SectionName)
+    .Validate(o => !o.UseSearch
+                   || (!string.IsNullOrWhiteSpace(o.ApiKey) && !string.IsNullOrWhiteSpace(o.FolderId)),
+        "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true")
+    .ValidateOnStart();
 
-var ai = builder.Configuration.GetSection(YandexAiOptions.SectionName).Get<YandexAiOptions>() ?? new();
-
-if (ai.UseSearch && (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhiteSpace(ai.FolderId)))
-    throw new InvalidOperationException(
-        "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true");
-
-builder.Services.AddMemoryCache();
+// ---------- AI: кэши (репозитории пишет ответственный за БД) ----------
 builder.Services.AddScoped<IPairInteractionCache, PairInteractionCacheRepository>();
 builder.Services.AddScoped<IMealRuleCache, MealRuleCacheRepository>();
 builder.Services.AddScoped<IProductInteractionCache, ProductInteractionCacheRepository>();
 
-// YandexGPT: используется только для извлечения правила приёма относительно еды
-builder.Services.AddHttpClient<YandexFoundationModelsClient>((sp, http) =>
+// ---------- YandexGPT: только правило приёма относительно еды и вердикт по продукту ----------
+builder.Services.AddHttpClient<ILlmCompletion, YandexFoundationModelsClient>((sp, http) =>
 {
     var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
     http.BaseAddress = new Uri(o.BaseUrl);
@@ -128,30 +128,28 @@ builder.Services.AddHttpClient<YandexFoundationModelsClient>((sp, http) =>
     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
     http.DefaultRequestHeaders.Add("x-folder-id", o.FolderId);
 });
-builder.Services.AddScoped<ILlmCompletion>(sp => sp.GetRequiredService<YandexFoundationModelsClient>());
-builder.Services.AddScoped<IProductCheckService, ProductCheckService>();
-// Search API для проверки пар препаратов
-builder.Services.AddHttpClient<IGroundedSearchClient, YandexGenSearchClient>((sp, http) =>
+
+// ---------- Search API: один транспорт для пар, еды и продуктов ----------
+builder.Services.AddHttpClient<ISearchApiClient, SearchApiClient>((sp, http) =>
 {
     var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
-    http.BaseAddress = new Uri("https://searchapi.api.cloud.yandex.net/");
-    http.Timeout = TimeSpan.FromSeconds(30);
+    http.BaseAddress = new Uri(o.SearchBaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
 });
 
+// ---------- Правила ----------
+builder.Services.AddScoped<IPairInteractionChecker, PairInteractionChecker>();
 builder.Services.AddScoped<IMealRelationResolver, SearchMealRelationResolver>();
+builder.Services.AddScoped<IProductCheckService, ProductCheckService>();
 
+// ---------- Выбор реализации IYandexAiClient ----------
+builder.Services.AddScoped<GroundedInteractionClient>();
 builder.Services.AddScoped<MockYandexAiClient>();
 builder.Services.AddScoped<IYandexAiClient>(sp =>
-{
-    if (ai.UseSearch) 
-    {
-        return new GroundedInteractionClient(
-            sp.GetRequiredService<IGroundedSearchClient>(),
-            sp.GetRequiredService<ILogger<GroundedInteractionClient>>());
-    }
-    return sp.GetRequiredService<MockYandexAiClient>();
-});
+    sp.GetRequiredService<IOptions<YandexAiOptions>>().Value.UseSearch
+        ? sp.GetRequiredService<GroundedInteractionClient>()
+        : sp.GetRequiredService<MockYandexAiClient>());
 
 builder.Services.AddScoped<IMedicationService, MedicationService>();
 builder.Services.AddScoped<IEventService, EventService>();

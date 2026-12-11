@@ -9,7 +9,7 @@ public record MealFact(MealRelation Relation, int OffsetMinutes, string? SourceU
 
 
 public class SearchMealRelationResolver(
-    IGroundedSearchClient search,
+    ISearchApiClient search,
     ILlmCompletion llm,
     IMealRuleCache cache,
     ILogger<SearchMealRelationResolver> log) : IMealRelationResolver
