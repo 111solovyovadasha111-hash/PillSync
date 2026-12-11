@@ -1,6 +1,7 @@
 ﻿
 using PillSync.Api.Ai;
 using PillSync.Api.Ai.Dto;
+namespace PillSync.Api.Ai;
 
 public interface IGroundedSearchClient
 {
