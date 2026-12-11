@@ -1,3 +1,21 @@
 @page "/medications"
-
+@using PillSync.Client.Models
+@inject NavigationManager Navigation
 <h3>Экран базы препаратов</h3>
+
+
+
+@code {
+    // Теперь список берется напрямую из нашего хранилища!
+    private List<ScheduledMedication> medicationsList => MedicationStore.Medications;
+
+    private ScheduledMedication? selectedMed = null;
+
+    private void OpenDetails(ScheduledMedication med) => selectedMed = med;
+    private void CloseDetails() => selectedMed = null;
+
+    private void GoToAddMedication()
+    {
+        Navigation.NavigateTo("/add-medication");
+    }
+}

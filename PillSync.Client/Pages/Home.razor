@@ -1,3 +1,133 @@
 ﻿@page "/schedule"
+@using PillSync.Client.Models
+@using System.Globalization
+@inject NavigationManager Navigation
 
-<h3>Экран Приёма препаратов</h3>
+<div class="schedule-container" @onclick="CloseMenuIfOpen">
+
+    <!-- 1. ШАПКА: Переключение дат стрелочками -->
+    <header class="date-header">
+        <button class="arrow-btn" @onclick="PrevDay">←</button>
+        <h2 class="date-title">@FormatDate(currentDate)</h2>
+        <button class="arrow-btn" @onclick="NextDay">→</button>
+    </header>
+
+    <!-- 2. СПИСОК ПРЕПАРАТОВ НА ВЫБРАННЫЙ ДЕНЬ -->
+    <div class="med-list">
+        @if (TodayMeds.Count == 0)
+        {
+            <!-- Пустое состояние (Empty State) -->
+            <div class="empty-state">
+                <p>Пока препаратов нет</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var med in TodayMeds)
+            {
+                <div class="med-card-wrapper">
+                    <!-- Сама плашка препарата -->
+                    <div class="med-card @(selectedMedId == med.Id ? "card-focused" : "")" 
+                         @onclick="() => ToggleFocusMed(med.Id)">
+                        <span class="med-name">@med.Name</span>
+                        
+                        <div class="med-status">
+                            @if (med.IsTaken)
+                            {
+                                <span class="check-icon">✓</span>
+                            }
+                            else
+                            {
+                                <span class="status-waiting">Ожидается</span>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Кнопка "Принять", которая раскрывается при клике на невыпитый препарат -->
+                    @if (selectedMedId == med.Id && !med.IsTaken)
+                    {
+                        <button class="btn-take" @onclick="() => MarkAsTaken(med)">
+                            Принять
+                        </button>
+                    }
+                </div>
+            }
+        }
+    </div>
+
+    <!-- 3. ВСПЛЫВАЮЩАЯ ПЛАШКА МЕНЮ (по клику на плюс) -->
+    @if (isPlusMenuOpen)
+    {
+        <div class="plus-popup" @onclick:stopPropagation="true">
+            <button class="popup-item" @onclick="GoToAddMedication">
+                <span class="popup-icon">+</span>
+                <span>Добавить препарат</span>
+            </button>
+            <div class="popup-divider"></div>
+            <button class="popup-item" @onclick="GoToAiCheck">
+                <span class="popup-icon">📋</span>
+                <span>Проверить совместимость</span>
+            </button>
+        </div>
+    }
+
+    <!-- 4. КРУГЛАЯ ФИОЛЕТОВАЯ КНОПКА ПЛЮС (FAB) -->
+    <button class="fab-btn @(isPlusMenuOpen ? "active" : "")" 
+            @onclick:stopPropagation="true" 
+            @onclick="TogglePlusMenu">
+        +
+    </button>
+
+</div>
+
+@code {
+    private DateTime currentDate = DateTime.Today; // Текущая выбранная дата
+    private string? selectedMedId = null;          // На какой карточке нажали "Принять"
+    private bool isPlusMenuOpen = false;           // Открыто ли меню плюса
+
+    // Фильтруем препараты только для выбранной даты
+    private List<ScheduledMedication> TodayMeds =>
+        MedicationStore.Medications.Where(m => m.Date.Date == currentDate.Date).ToList();
+
+    // Красивый формат даты на русском: "Воскресенье, 1 Ноября"
+    private string FormatDate(DateTime date)
+    {
+        var culture = new CultureInfo("ru-RU");
+        string str = date.ToString("dddd, d MMMM", culture);
+        return char.ToUpper(str[0]) + str.Substring(1);
+    }
+
+    // Стрелочки влево/вправо
+    private void PrevDay() => currentDate = currentDate.AddDays(-1);
+    private void NextDay() => currentDate = currentDate.AddDays(1);
+
+    // Клик на карточку препарата
+    private void ToggleFocusMed(string id)
+    {
+        selectedMedId = selectedMedId == id ? null : id;
+    }
+
+    // Нажатие на кнопку "Принять"
+    private void MarkAsTaken(ScheduledMedication med)
+    {
+        med.IsTaken = true;
+        selectedMedId = null; // прячем кнопку, показываем галочку
+    }
+
+    // Логика меню плюсика
+    private void TogglePlusMenu() => isPlusMenuOpen = !isPlusMenuOpen;
+    private void CloseMenuIfOpen() => isPlusMenuOpen = false;
+
+    // Переходы по пунктам всплывашки:
+    private void GoToAddMedication()
+    {
+        isPlusMenuOpen = false;
+        Navigation.NavigateTo("/add-medication");
+    }
+
+    private void GoToAiCheck()
+    {
+        isPlusMenuOpen = false;
+        Navigation.NavigateTo("/"); // Переходим на стартовый ИИ-чат
+    }
+}

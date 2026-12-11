@@ -1,5 +1,5 @@
 @page "/"
-
+@using PillSync.Client.Models
 <div class="chat-container">
 
     @* Экран выбора лекарств *@
@@ -150,12 +150,8 @@
 
     // Список лекарств
     public class MedItem { public string Name { get; set; } public string Dose { get; set; } }
-    private List<MedItem> myMedications = new()
-    {
-        new MedItem { Name = "Препарат А", Dose = "100 мг, Каждый день" },
-        new MedItem { Name = "Препарат В", Dose = "10 мг, Каждые 2 дня" },
-        new MedItem { Name = "Препарат С", Dose = "150 мл, Каждый день" }
-    };
+    private List<ScheduledMedication> myMedications => MedicationStore.Medications;
+    
     private HashSet<string> selectedMeds = new();
 
     // Кнопка "Продолжить"
