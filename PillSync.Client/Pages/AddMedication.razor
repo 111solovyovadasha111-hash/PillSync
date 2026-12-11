@@ -4,8 +4,8 @@
 
 <div class="wizard-container">
 
-    @* Верхняя шапка со стрелочкой и полосками (Шаги 1 - 5) *@
-    @if (currentStep <= 5)
+    @* Верхняя шапка со стрелочкой и 6 полосками (Шаги 1 - 6) *@
+    @if (currentStep <= 6)
     {
         <header class="wizard-header">
             <button class="back-btn" @onclick="HandleBack">←</button>
@@ -13,8 +13,9 @@
             <div class="header-spacer"></div>
         </header>
 
+        <!-- Индикатор из 6 полосок прогресса -->
         <div class="stepper-dots">
-            @for (int i = 1; i <= 5; i++)
+            @for (int i = 1; i <= 6; i++)
             {
                 <span class="dot @(i <= currentStep ? "active" : "")"></span>
             }
@@ -116,8 +117,46 @@
             </div>
         }
 
-        @* ШАГ 5: СКОЛЬКО РАЗ В ДЕНЬ *@
+        @* ШАГ 5: ВЫБОР ПЕРИОДА (ТОТ САМЫЙ НОВЫЙ ВЫПАДАЮЩИЙ СПИСОК!) *@
         @if (currentStep == 5)
+        {
+            <div class="step-body">
+                <label class="input-label">Выберите период приёма препарата</label>
+                
+                <div class="dropdown-wrapper">
+                    <!-- Главная плашка селектора со стрелочкой -->
+                    <div class="dropdown-header" @onclick="ToggleDropdown">
+                        <span>@(string.IsNullOrWhiteSpace(selectedPeriod) ? "Выберите периодичность" : selectedPeriod)</span>
+                        <span class="dropdown-arrow">@(isDropdownOpen ? "∧" : "∨")</span>
+                    </div>
+
+                    <!-- Выпадающий список вариантов (1, 2, 3... 7) -->
+                    @if (isDropdownOpen)
+                    {
+                        <div class="dropdown-list">
+                            @for (int i = 1; i <= 7; i++)
+                            {
+                                int val = i;
+                                <div class="dropdown-item" @onclick="() => SelectPeriod(val)">
+                                    @val
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="wizard-footer">
+                <button class="btn-primary @(string.IsNullOrWhiteSpace(selectedPeriod) ? "disabled" : "")" 
+                        disabled="@(string.IsNullOrWhiteSpace(selectedPeriod))" 
+                        @onclick="NextStep">
+                    Продолжить
+                </button>
+            </div>
+        }
+
+        @* ШАГ 6: СКОЛЬКО РАЗ В ДЕНЬ *@
+        @if (currentStep == 6)
         {
             <div class="step-body">
                 <label class="input-label">Сколько у вас приёмов лекарства в день?</label>
@@ -141,8 +180,8 @@
             </div>
         }
 
-        @* ШАГ 6: УСПЕХ *@
-        @if (currentStep == 6)
+        @* ШАГ 7: ЭКРАН УСПЕХА *@
+        @if (currentStep == 7)
         {
             <div class="success-screen">
                 <div class="success-icon-wrapper">
@@ -164,11 +203,16 @@
 @code {
     private int currentStep = 1;
 
+    // Введенные данные
     private string medName = "";
     private string medDosage = "";
     private string selectedForm = "";
     private string selectedFrequency = "";
+    private string selectedPeriod = ""; // Наша выбранная цифра периодичности (например, "2")
     private string selectedTimesPerDay = "";
+
+    // Состояние выпадающего списка
+    private bool isDropdownOpen = false;
 
     private readonly List<string> formsList = new() 
     { 
@@ -192,8 +236,17 @@
         3 => "Выберите форму препарата",
         4 => "Выберите частоту использования",
         5 => "Добавьте препарат",
+        6 => "Добавьте препарат",
         _ => ""
     };
+
+    private void ToggleDropdown() => isDropdownOpen = !isDropdownOpen;
+
+    private void SelectPeriod(int value)
+    {
+        selectedPeriod = value.ToString();
+        isDropdownOpen = false; // Закрываем список после выбора
+    }
 
     private void NextStep() => currentStep++;
 
@@ -205,18 +258,23 @@
 
     private void FinishAdding()
     {
-        // Добавляем созданный пользователем препарат в общее хранилище
+        // Красиво форматируем частоту: заменяем "Х" на выбранную цифру!
+        // Например: "Каждые Х дней" превратится в "Каждые 2 дней"
+        string finalFrequency = selectedFrequency.Contains("Х") && !string.IsNullOrEmpty(selectedPeriod)
+            ? selectedFrequency.Replace("Х", selectedPeriod)
+            : selectedFrequency;
+
         MedicationStore.Medications.Add(new ScheduledMedication
         {
             Name = medName,
             Dose = medDosage,
             Form = selectedForm,
-            Frequency = selectedFrequency,
+            Frequency = finalFrequency,
             Date = DateTime.Today,
             IsTaken = false
         });
 
-        currentStep = 6; // Переходим на экран "Препарат успешно добавлен!"
+        currentStep = 7; // Показываем экран поздравления
     }
 
     private void GoToHome() => Navigation.NavigateTo("/schedule");
