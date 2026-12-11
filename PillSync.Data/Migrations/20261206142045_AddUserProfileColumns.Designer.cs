@@ -10,7 +10,7 @@ using PillSync.Data;
 
 #nullable disable
 
-namespace PillSync.Api.Migrations
+namespace PillSync.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     [Migration("20261206142045_AddUserProfileColumns")]

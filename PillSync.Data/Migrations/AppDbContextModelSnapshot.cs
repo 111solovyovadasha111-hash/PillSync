@@ -9,7 +9,7 @@ using PillSync.Data;
 
 #nullable disable
 
-namespace PillSync.Api.Migrations
+namespace PillSync.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     partial class AppDbContextModelSnapshot : ModelSnapshot

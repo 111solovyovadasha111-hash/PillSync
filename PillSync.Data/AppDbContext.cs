@@ -1,9 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PillSync.Models;
-using System.Reflection.Emit;
-
-namespace PillSync.Data;
+namespace PillSync.Data.Data;
 
 public class AppDbContext : IdentityDbContext<AppUser>
 {

@@ -2,7 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using PillSync.Ai;
 using PillSync.Data;
 using PillSync.Models;
-using PillSync.Ai;
+using PillSync.Ai.Cache;
+using PillSync.Data.Data;
 
 namespace PillSync.Data.Repositories.Cache;
 
