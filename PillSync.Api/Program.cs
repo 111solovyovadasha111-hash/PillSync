@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PillSync.Api.Ai;
+using PillSync.Api.Ai.Meals;
 using PillSync.Api.Data;
 using PillSync.Api.Data.Cache;
 using PillSync.Api.Models;
