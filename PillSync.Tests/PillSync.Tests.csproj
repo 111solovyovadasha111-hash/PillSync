@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PillSync.Api\PillSync.Api.csproj" />
+    <ProjectReference Include="..\PillSync.Models\PillSync.Models.csproj" />
   </ItemGroup>
 
 </Project>

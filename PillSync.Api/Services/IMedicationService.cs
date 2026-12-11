@@ -1,4 +1,3 @@
-using PillSync.DTO.DTOs;
 using PillSync.Models;
 using PillSync.DTO;
 

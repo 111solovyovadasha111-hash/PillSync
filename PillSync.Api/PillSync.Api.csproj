@@ -18,5 +18,6 @@
       <ProjectReference Include="..\PillSync.Ai\PillSync.Ai.csproj" />
       <ProjectReference Include="..\PillSync.Data\PillSync.Data.csproj" />
       <ProjectReference Include="..\PillSync.DTO\PillSync.DTO.csproj" />
+      <ProjectReference Include="..\PillSync.Models\PillSync.Models.csproj" />
     </ItemGroup>
 </Project>

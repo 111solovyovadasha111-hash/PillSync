@@ -4,16 +4,28 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 VisualStudioVersion = 17.14.37628.2
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Api", "PillSync.Api\PillSync.Api.csproj", "{BB1E39B2-94B2-4E1B-A7B7-3FE130B2297B}"
+	ProjectSection(ProjectDependencies) = postProject
+		{BB839F0D-FF31-4C1F-A9E3-F44749E2B1DF} = {BB839F0D-FF31-4C1F-A9E3-F44749E2B1DF}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Client", "PillSync.Client\PillSync.Client.csproj", "{7FD83CB5-9656-4046-8E29-A776F9C961CB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Tests", "PillSync.Tests\PillSync.Tests.csproj", "{2BD553F4-6340-4DB6-8E8D-EFD3D548A195}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Ai", "PillSync.Ai\PillSync.Ai.csproj", "{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}"
+	ProjectSection(ProjectDependencies) = postProject
+		{BB839F0D-FF31-4C1F-A9E3-F44749E2B1DF} = {BB839F0D-FF31-4C1F-A9E3-F44749E2B1DF}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Data", "PillSync.Data\PillSync.Data.csproj", "{9353135F-D6A2-4148-8FB4-C8324C0CE72A}"
+	ProjectSection(ProjectDependencies) = postProject
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62} = {088FA0CA-D7F9-4F4A-830E-87C9654D9C62}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.DTO", "PillSync.DTO\PillSync.DTO.csproj", "{062B1D14-6DE1-4631-8E85-C43FD57BE9FE}"
+	ProjectSection(ProjectDependencies) = postProject
+		{BB839F0D-FF31-4C1F-A9E3-F44749E2B1DF} = {BB839F0D-FF31-4C1F-A9E3-F44749E2B1DF}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Models", "PillSync.Models\PillSync.Models.csproj", "{BB839F0D-FF31-4C1F-A9E3-F44749E2B1DF}"
 EndProject

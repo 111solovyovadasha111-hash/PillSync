@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PillSync.DTO;
 using PillSync.Api.Services;
-using PillSync.DTO.DTOs;
 
 namespace PillSync.Api.Controllers;
 

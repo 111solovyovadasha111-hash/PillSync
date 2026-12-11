@@ -5,7 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using PillSync.Api.Controllers;
 using PillSync.Models;
-using PillSync.Dtos;
+using PillSync.DTO;
 using PillSync.Api.Services;
 
 namespace PillSync.Tests;
