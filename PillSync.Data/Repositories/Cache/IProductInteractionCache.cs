@@ -1,4 +1,4 @@
-﻿using PillSync.Ai.Cache;
+﻿using PillSync.Ai;
 
 namespace PillSync.Data.Repositories.Cache;
 public interface IProductInteractionCache

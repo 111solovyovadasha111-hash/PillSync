@@ -1,4 +1,5 @@
 ﻿using PillSync.Models;
+using Microsoft.Extensions.Logging;
 
 namespace PillSync.Ai;
 
