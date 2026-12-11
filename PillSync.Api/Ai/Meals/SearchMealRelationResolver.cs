@@ -1,4 +1,5 @@
 ﻿using PillSync.Api.Ai.Dto;
+using PillSync.Api.Ai.Meals;
 using PillSync.Api.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -218,6 +219,5 @@ Independent не выводи только из того, что форма ин
 
     private static MealValidation Reject(string code) =>
         new(new MealFact(MealRelation.Unknown, 0, null), code);
-    public sealed record MealValidation(MealFact Fact, string? Reason);
-
+   
 }
