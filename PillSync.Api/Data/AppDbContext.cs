@@ -12,8 +12,6 @@ public class AppDbContext : IdentityDbContext<AppUser>
     {
     }
 
-    // ���� ����������� DbSet ��� ������������� �������:
-    // Medication, MedicalAnalysis, LabMeasurement.
     public DbSet<Medication> Medications => Set<Medication>();
     public DbSet<Analysis> Analyses => Set<Analysis>();
     public DbSet<LabMeasurement> LabMeasurements => Set<LabMeasurement>();
@@ -28,10 +26,8 @@ public class AppDbContext : IdentityDbContext<AppUser>
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
-        //����������� ������� Identity.
         base.OnModelCreating(builder);
 
-        // ������ ��������� ����������� ������ ������������.
         builder.Entity<Medication>(entity =>
         {
             entity.HasOne<AppUser>()
@@ -76,21 +72,18 @@ public class AppDbContext : IdentityDbContext<AppUser>
             entity.HasIndex(x => new { x.UserId, x.ScheduledAt });
         });
 
-        // ������ ������� ����������� ������ ������������.
         builder.Entity<Analysis>()
             .HasOne<AppUser>()
             .WithMany()
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // � ������ ������� ����� ���� ����� ���������.
         builder.Entity<LabMeasurement>()
             .HasOne<Analysis>()
             .WithMany()
             .HasForeignKey(x => x.AnalysisId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // ��������� �������� ������� ����
         builder.Entity<RegistrationCode>(entity =>
         {
             entity.Property(x => x.NormalizedEmail)
