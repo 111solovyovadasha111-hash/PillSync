@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using PillSync.Ai;
+using PillSync.Data;
 using PillSync.Models;
+using PillSync.Ai.Cache;
 
-namespace PillSync.Api.Data.Cache;
+namespace PillSync.Data.Repositories.Cache;
 
 public sealed class ProductInteractionCacheRepository(AppDbContext db) : IProductInteractionCache
 {

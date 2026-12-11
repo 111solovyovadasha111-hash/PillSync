@@ -1,6 +1,6 @@
-﻿
+﻿using PillSync.Ai.Meals;
 
-namespace PillSync.Ai;
+namespace PillSync.Data.Repositories.Cache;
 public interface IMealRuleCache
 {
     Task<MealFact?> GetAsync(

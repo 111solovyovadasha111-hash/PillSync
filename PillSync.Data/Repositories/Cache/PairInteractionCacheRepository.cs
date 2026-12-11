@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using PillSync.Ai;
-using PillSync.Ai.Pairs;
+using PillSync.Data;
 
-namespace PillSync.Api.Data.Cache;
+namespace PillSync.Data.Repositories.Cache;
 
 public sealed class PairInteractionCacheRepository(AppDbContext db) : IPairInteractionCache
 {

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using PillSync.Models;
 using System.Reflection.Emit;
 
-namespace PillSync.Api.Data;
+namespace PillSync.Data;
 
 public class AppDbContext : IdentityDbContext<AppUser>
 {

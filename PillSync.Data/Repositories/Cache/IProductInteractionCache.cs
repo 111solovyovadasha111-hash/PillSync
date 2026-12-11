@@ -1,4 +1,6 @@
-﻿namespace PillSync.Ai;
+﻿using PillSync.Ai.Cache;
+
+namespace PillSync.Data.Repositories.Cache;
 public interface IProductInteractionCache
 {
     // productKey строится в ProductCheckService: "ингр|форма|продукт"

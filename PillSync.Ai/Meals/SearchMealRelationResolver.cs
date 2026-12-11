@@ -2,7 +2,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace PillSync.Ai;
+namespace PillSync.Ai.Meals;
 
 
 public class SearchMealRelationResolver(

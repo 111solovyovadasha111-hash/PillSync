@@ -1,4 +1,4 @@
-﻿namespace PillSync.Ai;
+﻿namespace PillSync.Ai.Cache;
 
 public static class CacheVersions
 {

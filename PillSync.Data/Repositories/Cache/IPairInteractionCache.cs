@@ -1,6 +1,6 @@
-﻿
+﻿using PillSync.Ai;
 
-namespace PillSync.Ai;
+namespace PillSync.Data.Repositories.Cache;
 
 public interface IPairInteractionCache
 {

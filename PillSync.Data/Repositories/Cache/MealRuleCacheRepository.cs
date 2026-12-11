@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using PillSync.Ai;
 using PillSync.Ai.Meals;
+using PillSync.Data;
 using PillSync.Models;
 
-namespace PillSync.Api.Data.Cache;
+namespace PillSync.Data.Repositories.Cache;
 
 public sealed class MealRuleCacheRepository(AppDbContext db) : IMealRuleCache
 {
