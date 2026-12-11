@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using PillSync.Api.Controllers;
-using PillSync.Api.Models;
-using PillSync.Api.Models.Dtos;
+using PillSync.Models;
+using PillSync.Models.Dtos;
 using PillSync.Api.Services;
 
 namespace PillSync.Tests;

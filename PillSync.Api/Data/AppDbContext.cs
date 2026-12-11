@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Models;
+using PillSync.Models;
 using System.Reflection.Emit;
 
 namespace PillSync.Api.Data;

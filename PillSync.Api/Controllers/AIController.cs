@@ -1,15 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Ai;
-using PillSync.Api.Ai.Dto;
+using PillSync.Ai;
 using PillSync.Api.Data;
-using PillSync.Api.Models;
+using PillSync.Models;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
 using PillSync.Api.Services;
-using PillSync.Api.Ai.Meals;
-using PillSync.Api.Ai.Products;
 
 namespace PillSync.Api.Controllers;
 

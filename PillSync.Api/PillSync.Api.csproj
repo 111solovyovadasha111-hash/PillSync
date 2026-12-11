@@ -27,4 +27,9 @@
         <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.22.1" />
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\Models\PillSync.Models.csproj" />
+      <ProjectReference Include="..\PillSync.Ai\PillSync.Ai.csproj" />
+    </ItemGroup>
+
 </Project>

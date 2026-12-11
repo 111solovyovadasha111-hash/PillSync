@@ -1,4 +1,4 @@
-using PillSync.Api.Models;
+using PillSync.Models;
 
 namespace PillSync.Api.Services;
 

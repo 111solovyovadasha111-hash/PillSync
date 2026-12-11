@@ -158,7 +158,7 @@ namespace PillSync.Api.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.Analysis", b =>
+            modelBuilder.Entity("PillSync.Models.Analysis", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -183,7 +183,7 @@ namespace PillSync.Api.Migrations
                     b.ToTable("Analyses");
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.AppUser", b =>
+            modelBuilder.Entity("PillSync.Models.AppUser", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text");
@@ -270,7 +270,7 @@ namespace PillSync.Api.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.DoseEvent", b =>
+            modelBuilder.Entity("PillSync.Models.DoseEvent", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -306,7 +306,7 @@ namespace PillSync.Api.Migrations
                     b.ToTable("DoseEvents");
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.LabMeasurement", b =>
+            modelBuilder.Entity("PillSync.Models.LabMeasurement", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -341,7 +341,7 @@ namespace PillSync.Api.Migrations
                     b.ToTable("LabMeasurements");
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.MealRuleCache", b =>
+            modelBuilder.Entity("PillSync.Models.MealRuleCache", b =>
                 {
                     b.Property<string>("ActiveIngredient")
                         .HasColumnType("text")
@@ -391,7 +391,7 @@ namespace PillSync.Api.Migrations
                         });
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.Medication", b =>
+            modelBuilder.Entity("PillSync.Models.Medication", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -455,7 +455,7 @@ namespace PillSync.Api.Migrations
                     b.ToTable("Medications");
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.PairInteractionCache", b =>
+            modelBuilder.Entity("PillSync.Models.PairInteractionCache", b =>
                 {
                     b.Property<string>("PairKey")
                         .HasColumnType("text")
@@ -498,7 +498,7 @@ namespace PillSync.Api.Migrations
                         });
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.ProductInteractionCache", b =>
+            modelBuilder.Entity("PillSync.Models.ProductInteractionCache", b =>
                 {
                     b.Property<string>("ProductKey")
                         .HasColumnType("text")
@@ -541,7 +541,7 @@ namespace PillSync.Api.Migrations
                         });
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.RegistrationCode", b =>
+            modelBuilder.Entity("PillSync.Models.RegistrationCode", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -593,7 +593,7 @@ namespace PillSync.Api.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("PillSync.Api.Models.AppUser", null)
+                    b.HasOne("PillSync.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -602,7 +602,7 @@ namespace PillSync.Api.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("PillSync.Api.Models.AppUser", null)
+                    b.HasOne("PillSync.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -617,7 +617,7 @@ namespace PillSync.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("PillSync.Api.Models.AppUser", null)
+                    b.HasOne("PillSync.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -626,30 +626,30 @@ namespace PillSync.Api.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("PillSync.Api.Models.AppUser", null)
+                    b.HasOne("PillSync.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.Analysis", b =>
+            modelBuilder.Entity("PillSync.Models.Analysis", b =>
                 {
-                    b.HasOne("PillSync.Api.Models.AppUser", null)
+                    b.HasOne("PillSync.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.DoseEvent", b =>
+            modelBuilder.Entity("PillSync.Models.DoseEvent", b =>
                 {
-                    b.HasOne("PillSync.Api.Models.Medication", "Medication")
+                    b.HasOne("PillSync.Models.Medication", "Medication")
                         .WithMany()
                         .HasForeignKey("MedicationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("PillSync.Api.Models.AppUser", null)
+                    b.HasOne("PillSync.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -658,18 +658,18 @@ namespace PillSync.Api.Migrations
                     b.Navigation("Medication");
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.LabMeasurement", b =>
+            modelBuilder.Entity("PillSync.Models.LabMeasurement", b =>
                 {
-                    b.HasOne("PillSync.Api.Models.Analysis", null)
+                    b.HasOne("PillSync.Models.Analysis", null)
                         .WithMany()
                         .HasForeignKey("AnalysisId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("PillSync.Api.Models.Medication", b =>
+            modelBuilder.Entity("PillSync.Models.Medication", b =>
                 {
-                    b.HasOne("PillSync.Api.Models.AppUser", null)
+                    b.HasOne("PillSync.Models.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade);

@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Ai;
-using PillSync.Api.Models;
+using PillSync.Ai;
+using PillSync.Models;
 
 namespace PillSync.Api.Data.Cache;
 

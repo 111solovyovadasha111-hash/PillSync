@@ -1,4 +1,4 @@
-﻿namespace PillSync.Api.Services
+﻿namespace PillSync.Api.Services;
 public record IntakeScheduleItem(
     string Medication,
     string TimeOfDay,      // "08:00"

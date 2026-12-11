@@ -1,5 +1,6 @@
 ﻿namespace PillSync.Tests.Ai;
-using PillSync.Api.Ai.Products;
+
+using PillSync.Ai.Products;
 
 public class ProductMatchTests
 {

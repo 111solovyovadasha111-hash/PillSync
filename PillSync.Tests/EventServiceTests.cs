@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PillSync.Api.Data;
-using PillSync.Api.Models;
+using PillSync.Models;
 using PillSync.Api.Services;
 using Xunit;
 

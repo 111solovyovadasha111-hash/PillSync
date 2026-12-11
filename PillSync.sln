@@ -4,10 +4,20 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 VisualStudioVersion = 17.14.37628.2
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Api", "PillSync.Api\PillSync.Api.csproj", "{BB1E39B2-94B2-4E1B-A7B7-3FE130B2297B}"
+	ProjectSection(ProjectDependencies) = postProject
+		{5700D183-1EAC-4592-AE97-DEDD790A8307} = {5700D183-1EAC-4592-AE97-DEDD790A8307}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Client", "PillSync.Client\PillSync.Client.csproj", "{7FD83CB5-9656-4046-8E29-A776F9C961CB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Tests", "PillSync.Tests\PillSync.Tests.csproj", "{2BD553F4-6340-4DB6-8E8D-EFD3D548A195}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Ai", "PillSync.Ai\PillSync.Ai.csproj", "{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}"
+	ProjectSection(ProjectDependencies) = postProject
+		{5700D183-1EAC-4592-AE97-DEDD790A8307} = {5700D183-1EAC-4592-AE97-DEDD790A8307}
+	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Models", "Models\PillSync.Models.csproj", "{5700D183-1EAC-4592-AE97-DEDD790A8307}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -55,6 +65,30 @@ Global
 		{2BD553F4-6340-4DB6-8E8D-EFD3D548A195}.Release|x64.Build.0 = Release|Any CPU
 		{2BD553F4-6340-4DB6-8E8D-EFD3D548A195}.Release|x86.ActiveCfg = Release|Any CPU
 		{2BD553F4-6340-4DB6-8E8D-EFD3D548A195}.Release|x86.Build.0 = Release|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Debug|x64.Build.0 = Debug|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Debug|x86.Build.0 = Debug|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Release|Any CPU.Build.0 = Release|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Release|x64.ActiveCfg = Release|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Release|x64.Build.0 = Release|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Release|x86.ActiveCfg = Release|Any CPU
+		{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}.Release|x86.Build.0 = Release|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Debug|x64.Build.0 = Debug|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Debug|x86.Build.0 = Debug|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Release|x64.ActiveCfg = Release|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Release|x64.Build.0 = Release|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Release|x86.ActiveCfg = Release|Any CPU
+		{5700D183-1EAC-4592-AE97-DEDD790A8307}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

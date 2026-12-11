@@ -1,4 +1,4 @@
-﻿using PillSync.Api.Ai.Pairs;
+﻿using PillSync.Ai.Pairs;
 using Xunit;
 
 namespace PillSync.Tests.Ai;
