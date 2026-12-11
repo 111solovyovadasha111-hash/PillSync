@@ -19,7 +19,7 @@ namespace PillSync.Api.Controllers;
 public class AiController(
     AppDbContext db,
     IYandexAiClient ai,
-    IGroundedSearchClient search,
+    ISearchApiClient search,
     IMealRelationResolver meals,
     IProductCheckService products,
     IWebHostEnvironment env,
@@ -173,93 +173,9 @@ public class AiController(
         _ => "Не удалось подтвердить по инструкции. Это не значит, что можно."
     };
 
-    // Тестовые методы
-
-    // POST api/ai/test/pair
-    // Тело: { "a": { ...MedicationInput }, "b": { ...MedicationInput } }
-    // Одна пара через Search API, без расписания
-    [HttpPost("test/pair")]
-    [AllowAnonymous]
-    public async Task<IActionResult> TestPair([FromBody] PairTestRequest request, CancellationToken ct)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-        if (request.A is null || request.B is null)
-            return BadRequest(new { error = "Укажите препараты a и b." });
-
-        var evidence = await search.CheckPairAsync(request.A, request.B, ct);
-        return Ok(evidence);                                               
-    }
-
-    [HttpPost("test/interactions")]
-    [AllowAnonymous]
-    public async Task<ActionResult<InteractionsResponse>> TestInteractions(
-    [FromBody] List<MedicationInput>? meds, CancellationToken ct)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-
-        if (meds is null || meds.Count == 0)
-            return BadRequest("Нужен хотя бы один препарат.");
-
-        if (meds.Count > MaxMedications)
-            return BadRequest($"Не больше {MaxMedications} препаратов.");
-
-        if (meds.Any(m => m is null || string.IsNullOrWhiteSpace(m.Name)))
-            return BadRequest("У каждого препарата должно быть название.");
-
-        var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(meds), ct);
-        return Ok(result);
-    }
-
-    // POST api/ai/test/meal
-    // Тело: { ...MedicationInput }
-    // Правило приёма относительно еды: Search API + YandexGPT + проверка цитаты
-    [HttpPost("test/meal")]
-    [AllowAnonymous]
-    public async Task<IActionResult> TestMeal([FromBody] MedicationInput inn, CancellationToken ct)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-
-        var fact = await meals.ResolveAsync(inn, ct);                
-        return Ok(fact);                                            
-    }
-
-    // POST api/ai/test/food-interaction
-    // Тело: { "medication": { ...MedicationInput }, "product": "алкоголь" }
-    // Взаимодействие одного препарата с продуктом: Search API + YandexGPT + кэш продуктов
-    [HttpPost("test/food-interaction")]
-    [AllowAnonymous]
-    public async Task<IActionResult> TestFoodInteraction(
-        [FromBody] FoodInteractionTestRequest request, CancellationToken ct)
-    {
-        if (!env.IsDevelopment()) return NotFound();
-
-        var product = request.Product?.Trim() ?? "";
-        if (!ProductPattern.IsMatch(product))
-            return BadRequest(new { error = "Укажите продукт: от 2 до 100 букв, цифр и знаков препинания." });
-
-        if (request.Medication is null)
-            return BadRequest(new { error = "Укажите препарат medication." });
-
-        var result = await products.CheckAsync(product, [request.Medication], ct);
-        return Ok(result);   // ProductCheckResult: Verdict и Findings
-    }
-
-
     private static MedicationInput ToInput(Medication m) =>
     new(
         m.Name,
         m.ActiveIngredient,
-        m.Dose,
-        m.DoseUnit,
-        new IntakeSettings(
-            m.Frequency,
-            m.Interval,
-            m.DosesPerDay,
-            m.MealRelation,
-            m.MealOffsetMinutes),
         m.ReleaseForm);
-   
 }
-
-public record PairTestRequest(MedicationInput? A, MedicationInput? B);
-public record FoodInteractionTestRequest(MedicationInput? Medication, string? Product);

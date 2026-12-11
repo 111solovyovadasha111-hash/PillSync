@@ -1,11 +1,10 @@
 ﻿using PillSync.Api.Ai.Dto;
+using PillSync.Api.Ai.Meals;
 using PillSync.Api.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace PillSync.Api.Ai;
-
-public record MealFact(MealRelation Relation, int OffsetMinutes, string? SourceUrl);
 
 
 public class SearchMealRelationResolver(

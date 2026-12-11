@@ -1,15 +1,14 @@
 ﻿using PillSync.Api.Ai.Dto;
+using PillSync.Api.Ai.Products;
 using PillSync.Api.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace PillSync.Api.Ai;
 
-public record ProductFinding(string Medication, ProductVerdict Verdict, string? Evidence, string? SourceUrl);
-public record ProductCheckResult(ProductVerdict Verdict, IReadOnlyList<ProductFinding> Findings);
 
 public class ProductCheckService(
-    IGroundedSearchClient search,
+    ISearchApiClient search,
     ILlmCompletion llm,
     IProductInteractionCache productCache,
     ILogger<ProductCheckService> log) : IProductCheckService

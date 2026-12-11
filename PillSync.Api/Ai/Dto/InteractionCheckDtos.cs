@@ -4,22 +4,10 @@ using System.Text.Json.Serialization;
 
 namespace PillSync.Api.Ai.Dto;
 
-public record IntakeSettings( // как принимается препарат относительно еды
-    FrequencyKind Frequency,
-    int Interval, // X для «каждые X дней/недель/месяцев», иначе 1
-    int DosesPerDay,  // 1–3, 4 = «более 3»
-    MealRelation Meal,
-    int OffsetMinutes = 0)
-{
-    public static IntakeSettings Default => new(FrequencyKind.Daily, 1, 1, MealRelation.Unknown);
-}
 
 public record MedicationInput(
     string Name,
     string? ActiveIngredient,
-    string? Dose,
-    string? DoseUnit,
-    //IntakeSettings? Intake = null,
     ReleaseFormKind ReleaseForm = ReleaseFormKind.Unknown);
 
 public record DrugInteraction(
@@ -44,11 +32,6 @@ public enum CheckStatus {
     InsufficientData
 }
 
-public record IntakeScheduleItem(
-    string Medication,
-    string TimeOfDay,      // "08:00"
-    string Instruction);   // "после еды"
-
 public record MedicationIntakeInfo(
     int MedicationId,
     string Name,
@@ -58,17 +41,25 @@ public record MedicationIntakeInfo(
     bool FromUser,
     string Recommendation);
 
-public record MedicationsIntakeResponse(
-    IReadOnlyList<MedicationIntakeInfo> Medications);
+public record MedicationsIntakeResponse(IReadOnlyList<MedicationIntakeInfo> Medications)
+{
+    public string Disclaimer => AiTexts.Disclaimer;
+}
 public record InteractionsResponse(
     CheckStatus Status,
     IReadOnlyList<DrugInteraction> Interactions,
-    string? Message);
+    string? Message)
+{
+    public string Disclaimer => AiTexts.Disclaimer;
+}
 
 public record ProductCheckRequest(IReadOnlyList<int>? MedicationIds, string? Product);
 
 public record ProductCheckResponse(
-    ProductVerdict Verdict,                       // итог по всем препаратам
+    ProductVerdict Verdict,
     string Product,
-    IReadOnlyList<ProductFinding> Findings,       // вердикт по каждому препарату, с цитатой и ссылкой
-    string Message);
+    IReadOnlyList<ProductFinding> Findings,
+    string Message)
+{
+    public string Disclaimer => AiTexts.Disclaimer;
+}

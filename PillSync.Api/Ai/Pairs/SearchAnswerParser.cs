@@ -4,8 +4,6 @@ using System.Text.RegularExpressions;
 namespace PillSync.Api.Ai;
 
 
-
-
 // перевод SearchAPI в вердикт о взаимодействии препаратов
 public static class SearchAnswerParser
 {

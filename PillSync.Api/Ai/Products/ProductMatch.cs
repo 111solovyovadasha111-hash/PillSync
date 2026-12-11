@@ -1,6 +1,5 @@
 ﻿using System.Text.RegularExpressions;
-
-namespace PillSync.Api.Ai;
+namespace PillSync.Api.Ai.Products;
 
  public static class ProductMatch
 {
