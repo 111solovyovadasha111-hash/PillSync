@@ -1,14 +1,83 @@
 @page "/medications"
 @using PillSync.Client.Models
 @inject NavigationManager Navigation
-<h3>Экран базы препаратов</h3>
 
+<div class="meds-container">
 
+    @* ================= СОСТОЯНИЕ 1: ИНФОРМАЦИЯ О ПРЕПАРАТЕ ================= *@
+    @if (selectedMed != null)
+    {
+        <header class="sub-header">
+            <button class="back-btn" @onclick="CloseDetails">←</button>
+            <h2 class="header-title">@selectedMed.Name</h2>
+            <div class="header-spacer"></div>
+        </header>
+
+        <div class="details-content">
+            <span class="details-caption">Информация о препарате</span>
+
+            <!-- 4 плашки с характеристиками как на 3-м фрейме Figma -->
+            <div class="info-box">
+                @(string.IsNullOrWhiteSpace(selectedMed.Name) ? "Название не указано" : selectedMed.Name)
+            </div>
+
+            <div class="info-box">
+                @(string.IsNullOrWhiteSpace(selectedMed.Dose) ? "Дозировка не указана" : selectedMed.Dose)
+            </div>
+
+            <div class="info-box">
+                @(string.IsNullOrWhiteSpace(selectedMed.Form) ? "Форма не выбрана" : selectedMed.Form)
+            </div>
+
+            <div class="info-box">
+                @(string.IsNullOrWhiteSpace(selectedMed.Frequency) ? "Период не выбран" : selectedMed.Frequency)
+            </div>
+        </div>
+    }
+
+    @* ================= СОСТОЯНИЕ 2: СПИСОК ПРЕПАРАТОВ (ИЛИ ПУСТО) ================= *@
+    else
+    {
+        <header class="main-header">
+            <h2 class="header-title">Текущие препараты</h2>
+        </header>
+
+        <div class="meds-list">
+            @if (medicationsList.Count == 0)
+            {
+                <!-- Пустое состояние (1-й фрейм Figma) -->
+                <div class="empty-state">
+                    <p>Пока препаратов нет</p>
+                </div>
+            }
+            else
+            {
+                <!-- Заполненный список (2-й фрейм Figma) -->
+                @foreach (var med in medicationsList)
+                {
+                    <div class="med-item-card" @onclick="() => OpenDetails(med)">
+                        <div class="med-item-name">@med.Name</div>
+                        <div class="med-item-sub">
+                            @med.Dose @(string.IsNullOrWhiteSpace(med.Frequency) ? "" : "• " + med.Frequency)
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <!-- Круглая фиолетовая кнопка добавления препарата (+) -->
+        <button class="fab-btn" title="Добавить препарат" @onclick="GoToAddMedication">
+            +
+        </button>
+    }
+
+</div>
 
 @code {
-    // Теперь список берется напрямую из нашего хранилища!
+    // Список автоматически читается из нашего общего хранилища памяти
     private List<ScheduledMedication> medicationsList => MedicationStore.Medications;
 
+    // Какой препарат сейчас открыт для просмотра деталей (null = никакой)
     private ScheduledMedication? selectedMed = null;
 
     private void OpenDetails(ScheduledMedication med) => selectedMed = med;
