@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using PillSync.Api.Data;
 using PillSync.Models;
-using PillSync.Models.Dtos;
+using PillSync.Dtos;
 using PillSync.Api.Services;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;

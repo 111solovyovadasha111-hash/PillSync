@@ -1,5 +1,5 @@
 using PillSync.Models;
-using PillSync.Models.Dtos;
+using PillSync.Dtos;
 
 namespace PillSync.Api.Services;
 
