@@ -72,13 +72,21 @@ public static class TextMatch
     // личность подтверждена, если основа в тексте ответа или латинская основа в адресе инструкции
     public static bool IdentityConfirmed(string answerText, string? sourceUrl, string ingredient)
     {
-        var ru = ingredient.Trim().ToLowerInvariant();
-        if (ru.Length >= 5 && answerText.ToLowerInvariant().Contains(ru[..5], StringComparison.Ordinal))
-            return true;
+        var word = FirstWord(ingredient);
+        if (word.Length < 4) return false;
+
+        var pattern = @"(?<!\p{L})" + Regex.Escape(word) + @"\p{L}*";
+        if (Regex.IsMatch(Normalize(answerText), pattern)) return true;
 
         if (sourceUrl is null) return false;
-        var lat = string.Concat(ru.Select(c => Translit.TryGetValue(c, out var l) ? l : c.ToString()));
-        if (lat.Length < 4) return false;
-        return sourceUrl.ToLowerInvariant().Contains(lat[..4], StringComparison.Ordinal);
+        return sourceUrl.ToLowerInvariant().Contains(Transliterate(word), StringComparison.Ordinal);
     }
+    private static string FirstWord(string ingredient)
+    {
+        var parts = Normalize(ingredient).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length > 0 ? parts[0] : "";
+    }
+    // перевод с руссского в латиницу
+    private static string Transliterate(string ru) =>
+    string.Concat(ru.Select(c => Translit.TryGetValue(c, out var l) ? l : c.ToString()));
 }

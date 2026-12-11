@@ -11,7 +11,8 @@ public record MealFact(MealRelation Relation, int OffsetMinutes, string? SourceU
 public class SearchMealRelationResolver(
     IGroundedSearchClient search,
     ILlmCompletion llm,
-    IMealRuleCache cache) : IMealRelationResolver
+    IMealRuleCache cache,
+    ILogger<SearchMealRelationResolver> log) : IMealRelationResolver
 {
     private const string Prompt = """
 Из текста инструкции извлеки правило приёма препарата относительно еды.
@@ -60,7 +61,10 @@ Independent не выводи только из того, что форма ин
             "Укажи время приёма пищи.", ct);
 
         if (answer.Content is null)
+        {
+            log.LogInformation("[MealRule] Unknown: no-content");
             return new MealFact(MealRelation.Unknown, 0, answer.Source);
+        }
 
         var json = await llm.CompleteAsync(
             Prompt,
@@ -69,7 +73,11 @@ Independent не выводи только из того, что форма ин
             $"Текст:\n{answer.Content}",
             ct);
 
-        var fact = Validate(json, answer.Content, answer.Source, inn, m.ReleaseForm);
+        var check = Validate(json, answer.Content, answer.Source, inn, m.ReleaseForm);
+        if (check.Reason is not null)
+            log.LogInformation("[MealRule] Unknown: {Code}", check.Reason);
+
+        var fact = check.Fact;
 
         if (fact.Relation != MealRelation.Unknown)
         {
@@ -80,7 +88,7 @@ Independent не выводи только из того, что форма ин
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // кыш не должен ломать ответ.
+                // кыш не должен ломать ответ
             }
         }
 
@@ -99,7 +107,8 @@ Independent не выводи только из того, что форма ин
     private static readonly Regex DuringRx = new(@"(?<!не\s)во\s+время\s+" + MealNoun, RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex AfterRx = new(@"после\s+" + MealNoun, RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // Какие варианты времени приёма назвала цитата. «натощак» не учитываем: это уточнение, а не время относительно еды.
+    // какие варианты времени приёма назвала цитата.
+    // натощак не учитываем тк это уточнение, а не время относительно еды
     internal static HashSet<MealRelation> MealCategories(string evidence)
     {
         var core = FastingRx.Replace(evidence, " ");
@@ -121,7 +130,7 @@ Independent не выводи только из того, что форма ин
         _ => MealCategories(evidence) is { Count: 1 } set && set.Contains(relation)
     };
 
-    // Формы выпуска: если в тексте только другая форма, правило на запрошенную не переносим
+    // учитываем форму в тексте и требуемую
     private static readonly Dictionary<ReleaseFormKind, Regex> FormWords = new()
     {
         [ReleaseFormKind.Tablet] = new(@"таблет", RegexOptions.IgnoreCase | RegexOptions.Compiled),
@@ -144,11 +153,11 @@ Independent не выводи только из того, что форма ин
         if (own.IsMatch(text))
             return true;
 
-        // Если упоминается только другая форма, не подтверждаем
+        // если упоминается только другая форма, то не подтверждаем
         return !OtherForms.IsMatch(text);
     }
 
-    public static MealFact Validate(
+    public static MealValidation Validate(
     string? json, string sourceText, string? source, string ingredient, ReleaseFormKind form)
     {
         if (string.IsNullOrWhiteSpace(json)) return Reject("empty");
@@ -170,16 +179,16 @@ Independent не выводи только из того, что форма ин
                 || relation == MealRelation.Unknown)
                 return Reject("relation");
 
-            // Цитата обязана дословно встречаться в тексте поиска
+            // цитата обязана дословно встречаться в тексте поиска
             if (evidence.Length < 5 ||
                 !TextMatch.Normalize(sourceText).Contains(TextMatch.Normalize(evidence), StringComparison.OrdinalIgnoreCase))
                 return Reject("evidence");
 
-            // Вещество подтверждено: в ответе или в адресе инструкции
+            // вещество подтверждено: в ответе или в адресе инструкции
             if (!TextMatch.IdentityConfirmed(sourceText, source, ingredient))
                 return Reject("identity");
 
-            // Текст должен относиться к запрошенной форме
+            // текст должен относиться к запрошенной форме
             if (!FormConfirmed(sourceText, form))
                 return Reject("form-not-confirmed");
 
@@ -189,19 +198,19 @@ Independent не выводи только из того, что форма ин
             if (relation == MealRelation.Independent && MealMention.IsMatch(evidence))
                 return Reject("independent-with-meal");
 
-            // Выбранное правило должно соответствовать цитате
+            // выбранное правило должно соответствовать цитате
             if (!RelationMatchesEvidence(relation, evidence))
                 return Reject(MealCategories(evidence).Count > 1 ? "mixed-relations" : "relation-mismatch");
 
-            // Альтернативы с цифрами («за 1 час до или через 2–3 часа») не выбираем сами
+            // альтернативы с цифрами («за 1 час до или через 2–3 часа») не выбираем сами
             if (Regex.IsMatch(evidence, @"\d") && evidence.Contains(" или ", StringComparison.OrdinalIgnoreCase))
                 return Reject("alternative-offsets");
 
-            // Смещение имеет смысл только для до/после еды
+            // смещение имеет смысл только для до/после еды
             if (relation is not (MealRelation.BeforeMeal or MealRelation.AfterMeal))
                 offset = 0;
 
-            return new MealFact(relation, offset, source);
+            return new MealValidation(new MealFact(relation, offset, source), null);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or FormatException)
         {
@@ -209,11 +218,8 @@ Independent не выводи только из того, что форма ин
         }
     }
 
-    // В лог пишем только код причины: без цитат, названий и текста ответа
-    private static MealFact Reject(string code)
-    {
-        Console.WriteLine($"[MealRule] Unknown: {code}");
-        return new MealFact(MealRelation.Unknown, 0, null);
-    }
+    private static MealValidation Reject(string code) =>
+        new(new MealFact(MealRelation.Unknown, 0, null), code);
+    public sealed record MealValidation(MealFact Fact, string? Reason);
 
 }

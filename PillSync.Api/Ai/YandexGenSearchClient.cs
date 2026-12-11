@@ -59,14 +59,15 @@ public class YandexGenSearchClient(
     // возвращает распаршенный SearchAnswer
     public async Task<SearchAnswer> AskAsync(string question, CancellationToken ct = default)
     {
-        var raw = await SendAsync(question, ct);
-        if (raw is null) return new SearchAnswer(null, null);
+        var raw = await SendAsync(question, ct)
+        ?? throw new AiUnavailableException("Сервис поиска недоступен");
 
         try
         {
             using var doc = JsonDocument.Parse(raw);
             var root = doc.RootElement.Clone();
-            if (ResponseObject(root) is not { } obj)
+            if (ResponseObject(root) is null
+            || Flag(root, "isAnswerRejected") || Flag(root, "isBulletAnswer") || Flag(root, "isProblematicAnswer"))
                 return new SearchAnswer(null, null);
 
             var content = ContentOf(root);
@@ -85,7 +86,7 @@ public class YandexGenSearchClient(
         var raw = await SendAsync(Question(a, b), ct);
         return raw is null
             ? new PairEvidence(PairVerdict.Unclear, "Сервис поиска не ответил.", null)
-            : Parse(raw);
+            : Parse(raw, ReleaseFormText.Ingredient(a), ReleaseFormText.Ingredient(b));
     }
 
     // один вызов Search API с ограничением частоты и повторами.
@@ -127,19 +128,29 @@ public class YandexGenSearchClient(
         return null;
     }
 
-    internal static PairEvidence Parse(string raw)
+    internal static PairEvidence Parse(string raw, string ingredientA, string ingredientB)
     {
         try
         {
             using var doc = JsonDocument.Parse(raw);
             var root = doc.RootElement;
+
             if (Flag(root, "isAnswerRejected") || Flag(root, "isBulletAnswer") || Flag(root, "isProblematicAnswer"))
                 return new PairEvidence(PairVerdict.Unclear, "Сервис не смог дать надёжный ответ.", null);
+
             var content = ContentOf(root);
             if (string.IsNullOrWhiteSpace(content))
                 return new PairEvidence(PairVerdict.Unclear, "Пустой ответ сервиса.", null);
+
+            var source = FirstUsedSource(root);
+
+            // оба препарата должны быть подтверждены ответом или адресом инструкции
+            if (!TextMatch.IdentityConfirmed(content, source, ingredientA) ||
+                !TextMatch.IdentityConfirmed(content, source, ingredientB))
+                return new PairEvidence(PairVerdict.Unclear, "Источник не подтверждает оба препарата.", null);
+
             var (verdict, summary) = SearchAnswerParser.Classify(content);
-            return new PairEvidence(verdict, summary, FirstUsedSource(root));
+            return new PairEvidence(verdict, summary, source);
         }
         catch (JsonException)
         {
@@ -245,11 +256,7 @@ public class YandexGenSearchClient(
 
 
     // методы для кэша
-    private sealed record CacheIdentity(string Ingredient, string Form)
-    {
-        public string Key => $"{Ingredient}|{Form}";
-    }
-
+    
     private static string PairKey(MedicationInput a, MedicationInput b)
     {
         var first = $"{ReleaseFormText.Ingredient(a).ToLowerInvariant()}|{ReleaseFormText.Form(a)}";

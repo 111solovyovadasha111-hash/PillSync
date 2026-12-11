@@ -12,7 +12,7 @@ public class SearchMealRelationValidateTests
     private static MealFact Run(string relation, int offset, string evidence, string text, ReleaseFormKind form)
     {
         var json = $"{{\"relation\":\"{relation}\",\"offsetMinutes\":{offset},\"evidence\":\"{evidence}\"}}";
-        return SearchMealRelationResolver.Validate(json, text, Url, "омепразол", form);
+        return SearchMealRelationResolver.Validate(json, text, Url, "омепразол", form).Fact;
     }
 
     [Fact]

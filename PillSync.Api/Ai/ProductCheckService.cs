@@ -66,12 +66,11 @@ Unknown — текст об этом прямо не говорит или от�
         {
             var cached = await productCache.GetAsync(key, CacheVersions.Product, ct);
             if (cached is not null)
-                // Название препарата берём из текущего запроса, а не из кэша
+                // название препарата берём из текущего запроса, а не из кэша
                 return new ProductFinding(m.Name, cached.Verdict, cached.Evidence, cached.SourceUrl);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Ключ не логируем: там названия препаратов и продукт
             log.LogWarning("Product cache read failed: {Type}", ex.GetType().Name);
         }
 
