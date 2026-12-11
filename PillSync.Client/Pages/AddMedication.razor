@@ -1,0 +1,207 @@
+@page "/add-medication"
+@inject NavigationManager Navigation
+
+<div class="wizard-container">
+
+    @* Верхняя шапка со стрелочкой и полосками (Шаги 1 - 5) *@
+    @if (currentStep <= 5)
+    {
+        <header class="wizard-header">
+            <button class="back-btn" @onclick="HandleBack">←</button>
+            <h2 class="wizard-title">@GetStepTitle()</h2>
+            <div class="header-spacer"></div>
+        </header>
+
+        <div class="stepper-dots">
+            @for (int i = 1; i <= 5; i++)
+            {
+                <span class="dot @(i <= currentStep ? "active" : "")"></span>
+            }
+        </div>
+    }
+
+    @* Контентная область *@
+    <div class="wizard-content">
+
+        @* ШАГ 1: НАЗВАНИЕ *@
+        @if (currentStep == 1)
+        {
+            <div class="step-body">
+                <label class="input-label">Введите название препарата</label>
+                <input type="text" 
+                       class="custom-input" 
+                       placeholder="Например: Нурофен" 
+                       @bind="medName" 
+                       @bind:event="oninput" />
+            </div>
+
+            <div class="wizard-footer">
+                <button class="btn-primary @(string.IsNullOrWhiteSpace(medName) ? "disabled" : "")" 
+                        disabled="@(string.IsNullOrWhiteSpace(medName))" 
+                        @onclick="NextStep">
+                    Продолжить
+                </button>
+            </div>
+        }
+
+        @* ШАГ 2: ДОЗИРОВКА *@
+        @if (currentStep == 2)
+        {
+            <div class="step-body">
+                <label class="input-label">Введите дозировку препарата</label>
+                <input type="text" 
+                       class="custom-input" 
+                       placeholder="Например: 200 мг или 1 таб" 
+                       @bind="medDosage" 
+                       @bind:event="oninput" />
+            </div>
+
+            <div class="wizard-footer">
+                <button class="btn-primary @(string.IsNullOrWhiteSpace(medDosage) ? "disabled" : "")" 
+                        disabled="@(string.IsNullOrWhiteSpace(medDosage))" 
+                        @onclick="NextStep">
+                    Продолжить
+                </button>
+            </div>
+        }
+
+        @* ШАГ 3: ФОРМА *@
+        @if (currentStep == 3)
+        {
+            <div class="step-body">
+                <label class="input-label">Какая форма выпуска у препарата?</label>
+                <div class="options-list">
+                    @foreach (var form in formsList)
+                    {
+                        <div class="option-card @(selectedForm == form ? "selected" : "")" 
+                             @onclick="() => selectedForm = form">
+                            @form
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="wizard-footer">
+                <button class="btn-primary @(string.IsNullOrWhiteSpace(selectedForm) ? "disabled" : "")" 
+                        disabled="@(string.IsNullOrWhiteSpace(selectedForm))" 
+                        @onclick="NextStep">
+                    Продолжить
+                </button>
+            </div>
+        }
+
+        @* ШАГ 4: ЧАСТОТА *@
+        @if (currentStep == 4)
+        {
+            <div class="step-body">
+                <label class="input-label">Как часто вы его принимаете?</label>
+                <div class="options-list">
+                    @foreach (var freq in frequencyList)
+                    {
+                        <div class="option-card @(selectedFrequency == freq ? "selected" : "")" 
+                             @onclick="() => selectedFrequency = freq">
+                            @freq
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="wizard-footer">
+                <button class="btn-primary @(string.IsNullOrWhiteSpace(selectedFrequency) ? "disabled" : "")" 
+                        disabled="@(string.IsNullOrWhiteSpace(selectedFrequency))" 
+                        @onclick="NextStep">
+                    Продолжить
+                </button>
+            </div>
+        }
+
+        @* ШАГ 5: СКОЛЬКО РАЗ В ДЕНЬ *@
+        @if (currentStep == 5)
+        {
+            <div class="step-body">
+                <label class="input-label">Сколько у вас приёмов лекарства в день?</label>
+                <div class="options-list">
+                    @foreach (var times in timesPerDayList)
+                    {
+                        <div class="option-card @(selectedTimesPerDay == times ? "selected" : "")" 
+                             @onclick="() => selectedTimesPerDay = times">
+                            @times
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="wizard-footer">
+                <button class="btn-primary @(string.IsNullOrWhiteSpace(selectedTimesPerDay) ? "disabled" : "")" 
+                        disabled="@(string.IsNullOrWhiteSpace(selectedTimesPerDay))" 
+                        @onclick="FinishAdding">
+                    Продолжить
+                </button>
+            </div>
+        }
+
+        @* ШАГ 6: УСПЕХ *@
+        @if (currentStep == 6)
+        {
+            <div class="success-screen">
+                <div class="success-icon-wrapper">
+                    <div class="success-flower">✓</div>
+                </div>
+
+                <h2 class="success-title">Ваш препарат был успешно добавлен!</h2>
+
+                <div class="wizard-footer w-100">
+                    <button class="btn-primary" @onclick="GoToHome">Продолжить</button>
+                </div>
+            </div>
+        }
+
+    </div>
+
+</div>
+
+@code {
+    private int currentStep = 1;
+
+    private string medName = "";
+    private string medDosage = "";
+    private string selectedForm = "";
+    private string selectedFrequency = "";
+    private string selectedTimesPerDay = "";
+
+    private readonly List<string> formsList = new() 
+    { 
+        "Таблетка", "Инъекция", "Раствор (жидкость)", "Капли", "Ингалятор", "Порошок" 
+    };
+
+    private readonly List<string> frequencyList = new() 
+    { 
+        "Каждый день", "Каждые Х дней", "Каждые Х недель", "Каждые Х месяцев", "По необходимости" 
+    };
+
+    private readonly List<string> timesPerDayList = new() 
+    { 
+        "1 раз в день", "2 раза в день", "3 раза в день", "Более 3 раз в день" 
+    };
+
+    private string GetStepTitle() => currentStep switch
+    {
+        1 => "Добавьте название",
+        2 => "Добавьте дозировку",
+        3 => "Выберите форму препарата",
+        4 => "Выберите частоту использования",
+        5 => "Добавьте препарат",
+        _ => ""
+    };
+
+    private void NextStep() => currentStep++;
+
+    private void HandleBack()
+    {
+        if (currentStep > 1) currentStep--;
+        else Navigation.NavigateTo("/schedule");
+    }
+
+    private void FinishAdding() => currentStep = 6;
+    private void GoToHome() => Navigation.NavigateTo("/schedule");
+}

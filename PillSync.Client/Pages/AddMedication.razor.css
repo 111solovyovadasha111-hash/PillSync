@@ -1,0 +1,174 @@
+/* Главный контейнер */
+.wizard-container {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - 110px);
+}
+
+/* Шапка с кнопкой назад */
+.wizard-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+}
+
+.back-btn {
+    background: none;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    color: #222;
+    padding: 0 8px;
+}
+
+.wizard-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+    color: #111;
+    text-align: center;
+}
+
+.header-spacer {
+    width: 32px; /* для центрирования заголовка */
+}
+
+/* Индикатор шагов (полоски сверху) */
+.stepper-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 12px 0 24px 0;
+}
+
+.dot {
+    width: 28px;
+    height: 4px;
+    background-color: #EADCF8;
+    border-radius: 4px;
+    transition: background-color 0.3s;
+}
+
+.dot.active {
+    background-color: #6C27FF; /* активные шаги окрашиваются в фиолетовый */
+}
+
+/* Контентная часть */
+.wizard-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.input-label {
+    font-size: 13px;
+    color: #777777;
+    margin-bottom: 8px;
+    display: block;
+}
+
+/* Красивое поле ввода */
+.custom-input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid #EBE4FB;
+    border-radius: 12px;
+    font-size: 15px;
+    outline: none;
+    background-color: #FFFFFF;
+    box-sizing: border-box;
+}
+
+.custom-input:focus {
+    border-color: #6C27FF;
+}
+
+/* Списки с вариантами выбора (кнопки) */
+.options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+}
+
+.option-card {
+    background-color: #FFFFFF;
+    border: 1px solid #EAEAEA;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 14px;
+    color: #333333;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+/* Выбранный вариант (Градиент как на макетах Figma!) */
+.option-card.selected {
+    background: linear-gradient(90deg, #F39494 0%, #6C27FF 100%);
+    color: #FFFFFF;
+    font-weight: 600;
+    border: none;
+    box-shadow: 0 4px 12px rgba(108, 39, 255, 0.25);
+}
+
+/* Кнопка "Продолжить" внизу экрана */
+.wizard-footer {
+    margin-top: auto;
+    padding-top: 24px;
+}
+
+.btn-primary {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background-color: #6C27FF;
+    color: white;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-primary.disabled {
+    background-color: #CBB4F8;
+    cursor: not-allowed;
+}
+
+/* Экран успеха (Шаг 6) */
+.success-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.success-icon-wrapper {
+    margin-bottom: 30px;
+}
+
+/* Стилизация нежно-розового цветочка */
+.success-flower {
+    width: 90px;
+    height: 90px;
+    background-color: #F8E6EE;
+    border-radius: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    color: #6C27FF;
+    box-shadow: 0 8px 24px rgba(248, 230, 238, 0.8);
+}
+
+.success-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #1A1A1A;
+    max-width: 250px;
+    margin-bottom: 40px;
+}
