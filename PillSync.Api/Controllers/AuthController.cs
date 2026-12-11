@@ -10,7 +10,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using PillSync.Data.Data;
-using PillSync.Models.Dtos;
+using PillSync.Dtos;
 
 namespace PillSync.Api.Controllers;
 
