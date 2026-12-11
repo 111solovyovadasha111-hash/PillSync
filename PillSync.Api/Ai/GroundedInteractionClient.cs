@@ -1,5 +1,4 @@
-﻿using Microsoft.VisualBasic;
-using PillSync.Api.Ai.Dto;
+﻿using PillSync.Api.Ai.Dto;
 using PillSync.Api.Models;
 using PillSync.Api.Services;
 

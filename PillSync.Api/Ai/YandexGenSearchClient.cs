@@ -235,28 +235,23 @@ public class YandexGenSearchClient(
     }
     private static string Question(MedicationInput a, MedicationInput b)
     {
-        var nameA = string.IsNullOrWhiteSpace(a.ActiveIngredient)
-    ? a.Name
-    : a.ActiveIngredient;
+        var nameA = ReleaseFormText.Ingredient(a);
+        var nameB = ReleaseFormText.Ingredient(b);
+        var formA = ReleaseFormText.Description(a.ReleaseForm);
+        var formB = ReleaseFormText.Description(b.ReleaseForm);
 
-        var nameB = string.IsNullOrWhiteSpace(b.ActiveIngredient)
-            ? b.Name
-            : b.ActiveIngredient;
-
-        var question =
-            $"Есть ли клинически значимое взаимодействие между препаратом " +
-            $"{nameA} (форма выпуска: {ReleaseFormText.Description(a.ReleaseForm)}) " +
-            $"и препаратом {nameB} (форма выпуска: {ReleaseFormText.Description(b.ReleaseForm)})? " +
-            "Оцени именно указанные формы. Не переноси ограничения для других форм " +
-            "или способов введения. Ответь кратко: да или нет, и в чём риск. " +
+        return
+            $"Есть ли клинически значимое взаимодействие между препаратом {nameA} (форма выпуска: {formA}) " +
+            $"и препаратом {nameB} (форма выпуска: {formB})? " +
+            "Оцени именно указанные формы. Не переноси ограничения для других форм или способов введения. " +
+            "Начни ответ со слова «Да» или «Нет», затем кратко опиши риск. " +
             "Укажи, противопоказано сочетание или требует осторожности. " +
-            "Если для этих форм данных недостаточно, укажи это.";
-        return question;
+            "Если для этих форм данных недостаточно, так и напиши.";
     }
 
 
     // методы для кэша
-    
+
     private static string PairKey(MedicationInput a, MedicationInput b)
     {
         var first = $"{ReleaseFormText.Ingredient(a).ToLowerInvariant()}|{ReleaseFormText.Form(a)}";

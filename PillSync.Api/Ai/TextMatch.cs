@@ -1,5 +1,4 @@
 ﻿using System.Text.RegularExpressions;
-using static System.Net.Mime.MediaTypeNames;
 
 namespace PillSync.Api.Ai;
 
@@ -60,13 +59,6 @@ public static class TextMatch
         t = t.ToLowerInvariant().Replace('ё', 'е');
 
         return Spaces.Replace(t, " ").Trim();
-    }
-
-    // основа названия для поиска первые 5 букв
-    public static string Stem(string s)
-    {
-        var t = s.Trim().ToLowerInvariant();
-        return t.Length > 5 ? t[..5] : t;
     }
 
     // личность подтверждена, если основа в тексте ответа или латинская основа в адресе инструкции

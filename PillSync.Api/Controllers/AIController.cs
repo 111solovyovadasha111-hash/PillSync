@@ -24,7 +24,7 @@ public class AiController(
     ILogger<AiController> log) : ControllerBase
 {
     private const int MaxMedications = 6;
-    private static readonly Regex ProductPattern = new(@"^[\p{L}\p{N} \-,.()]{2,100}$");
+    private static readonly Regex ProductPattern = new(@"^[\p{L}\p{N} \-,.()]{2,100}\z");
 
  
     // загрузка препаратов текущего пользователя по id с проверкой владельца
@@ -259,7 +259,5 @@ public class AiController(
    
 }
 
-
-public record TestParseRequest(string Raw);
 public record PairTestRequest(MedicationInput? A, MedicationInput? B);
 public record FoodInteractionTestRequest(MedicationInput? Medication, string? Product);
