@@ -6,11 +6,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using PillSync.Api.Data;
+using PillSync.Data.Data;
 
 #nullable disable
 
-namespace PillSync.Api.Migrations
+namespace PillSync.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     [Migration("20261206170427_AddProductInteractionCache")]

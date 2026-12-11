@@ -5,7 +5,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace PillSync.Api.Migrations
+namespace PillSync.Data.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration

@@ -2,6 +2,9 @@
 using PillSync.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
+using PillSync.Ai.Cache;
+using PillSync.Data.Repositories.Cache;
 
 namespace PillSync.Ai;
 

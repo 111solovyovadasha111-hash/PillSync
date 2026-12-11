@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace PillSync.Api.Migrations
+namespace PillSync.Data.Migrations
 {
     /// <inheritdoc />
     public partial class AlignDatabaseDefaults : Migration

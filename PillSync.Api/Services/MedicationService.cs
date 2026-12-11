@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Data;
+using PillSync.Data.Data;
+using PillSync.DTO.DTOs;
 using PillSync.Models;
 using PillSync.Models.Dtos;
 

@@ -5,18 +5,13 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PillSync.Ai;
-using PillSync.Ai.Config;
-using PillSync.Ai.Interactions;
-using PillSync.Ai.Llm;
 using PillSync.Ai.Meals;
-using PillSync.Ai.Pairs;
-using PillSync.Ai.Search;
-using PillSync.Api.Data;
-using PillSync.Api.Data.Cache;
 using PillSync.Models;
 using PillSync.Api.Services;
 using System.Net.Http.Headers;
 using System.Text;
+using PillSync.Data.Data;
+using PillSync.Data.Repositories.Cache;
 
 
 var builder = WebApplication.CreateBuilder(args);

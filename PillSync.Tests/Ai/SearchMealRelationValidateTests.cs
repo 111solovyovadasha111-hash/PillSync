@@ -1,6 +1,5 @@
-﻿using PillSync.Ai;
+﻿using PillSync.Ai.Meals;
 using PillSync.Models;
-using Xunit;
 
 namespace PillSync.Tests.Ai;
 
