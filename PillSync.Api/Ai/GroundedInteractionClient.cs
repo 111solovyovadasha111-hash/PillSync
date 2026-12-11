@@ -25,7 +25,7 @@ public sealed class GroundedInteractionClient(
 
         var found = new List<DrugInteraction>();
         var unresolved = new List<(string A, string B)>();
-
+       
         for (var i = 0; i < meds.Count; i++)
             for (var j = i + 1; j < meds.Count; j++)
             {

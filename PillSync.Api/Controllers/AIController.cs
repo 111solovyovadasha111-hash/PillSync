@@ -256,16 +256,7 @@ public class AiController(
             m.MealRelation,
             m.MealOffsetMinutes),
         m.ReleaseForm);
-    private static string? ValidateSettings(MedicationInput m)
-    {
-        if (m.Intake is null) return null; 
-        if (m.Intake.DosesPerDay is < 1 or > 4)
-            return $"Приёмов в день: от 1 до 4, передано {m.Intake.DosesPerDay}.";
-        if (m.Intake.OffsetMinutes is < 0 or > 240)
-            return "Смещение относительно еды: от 0 до 240 минут.";
-        return null;
-    }
-
+   
 }
 
 

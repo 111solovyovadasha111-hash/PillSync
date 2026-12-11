@@ -2,7 +2,7 @@
 
 namespace PillSync.Api.Ai;
 
-internal static class ProductMatch
+ public static class ProductMatch
 {
     private static readonly Dictionary<string, string[]> Groups = new()
     {
@@ -23,8 +23,8 @@ internal static class ProductMatch
         return words.Length > 0 && words.All(w => HasWordStart(s, Stem(w)));
     }
 
-    // основа слова: без двух последних букв, но не короче трёх символов.
-    internal static string Stem(string word)
+    // без двух последних букв, но не короче трёх символов.
+    public static string Stem(string word)
     {
         var w = Normalize(word);
         return w.Length <= 3 ? w : w[..Math.Max(3, w.Length - 2)];

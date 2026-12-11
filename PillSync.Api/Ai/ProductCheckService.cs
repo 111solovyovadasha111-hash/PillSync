@@ -47,7 +47,7 @@ Unknown — текст об этом прямо не говорит или от�
     }
 
     // худший результат побеждает, неизвестное никогда не становится разрешённым
-    internal static ProductVerdict Aggregate(IReadOnlyCollection<ProductFinding> findings)
+    public static ProductVerdict Aggregate(IReadOnlyCollection<ProductFinding> findings)
     {
         if (findings.Count == 0) return ProductVerdict.Unknown;
         var v = findings.Select(f => f.Verdict).ToHashSet();
