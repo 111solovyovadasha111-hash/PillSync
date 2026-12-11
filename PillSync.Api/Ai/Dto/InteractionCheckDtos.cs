@@ -48,24 +48,6 @@ public record IntakeScheduleItem(
     string TimeOfDay,      // "08:00"
     string Instruction);   // "после еды"
 
-//public record InteractionCheckResult(
-//    IReadOnlyList<DrugInteraction> Interactions,
-//    IReadOnlyList<IntakeScheduleItem> Schedule)
-//{
-//    public const string DisclaimerText =
-//        "Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.";
-
-//    public string Disclaimer { get; init; } = DisclaimerText;
-//    public CheckStatus Status { get; init; } = CheckStatus.Completed;
-//    public string? Message { get; init; }
-
-//    public static InteractionCheckResult Insufficient(string? message = null) => new([], [])
-//    {
-//        Status = CheckStatus.InsufficientData,
-//        Message = message ??
-//            "Недостаточно данных для оценки совместимости. Проконсультируйтесь с врачом или фармацевтом."
-//    };
-//}
 public record MedicationIntakeInfo(
     int MedicationId,
     string Name,

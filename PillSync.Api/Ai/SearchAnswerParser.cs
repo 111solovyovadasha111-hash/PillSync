@@ -25,7 +25,9 @@ public static class SearchAnswerParser
     private static readonly string[] Serious =
         ["серотонинов", "рабдомиолиз", "кровотеч", "блокад", "qt", "угнетение дыхания",
          "коллапс", "судорог", "летальн", "угрожающ", "осторожн", "контроль", "противопок"];
-
+    // «противопоказан» в любом месте ответа важнее «Да»; «не противопоказано» не считается
+    private static readonly Regex ContraindicatedRx = new(
+        @"(?<!не\s)противопоказан", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     public static (PairVerdict Verdict, string Summary) Classify(string? raw)
     {
         var text = Citations.Replace(raw ?? "", "");
@@ -33,22 +35,24 @@ public static class SearchAnswerParser
         var plain = text.Replace("**", "");
         var summary = Summarize(plain);
 
-        // Вердикт ищем в выделенных фрагментах и в первом предложении.
-        // Ответ без ** 
         var headlines = bold.Append(FirstSentence(plain).ToLowerInvariant()).ToList();
 
+        // противопоказание в полном тексте. Стоит раньше «нет однозначного»:
+        if (ContraindicatedRx.IsMatch(plain))
+            return (PairVerdict.Contraindicated, summary);
+
+        // неопределённость
         if (headlines.Any(b => Unsure.Any(b.Contains)))
             return (PairVerdict.Unclear, summary);
 
-        if (headlines.Any(b => b.Contains("противопоказан") && !b.Contains("не противопоказан")))
-            return (PairVerdict.Contraindicated, summary);
-
+        // не найдено или нет
         if (headlines.Any(b => b.Contains("не найден") || StartsNo.IsMatch(b)))
         {
             var low = plain.ToLowerInvariant();
             return (Serious.Any(low.Contains) ? PairVerdict.Unclear : PairVerdict.NotFound, summary);
         }
 
+        // да — найдено взаимодействие, но без противопоказания
         if (headlines.Any(b => StartsYes.IsMatch(b)))
             return (PairVerdict.Caution, summary);
 

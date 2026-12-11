@@ -80,7 +80,7 @@ Independent не выводи только из того, что форма ин
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Кэш не должен ломать ответ.
+                // кыш не должен ломать ответ.
             }
         }
 

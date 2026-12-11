@@ -12,9 +12,9 @@ public sealed class GroundedInteractionClient(
     public async Task<InteractionsResponse> CheckInteractionsAsync(
         InteractionCheckRequest request, CancellationToken ct = default)
     {
-        var raw = request.Medications;
+        var meds = request.Medications;
 
-        if (raw.Count < 2)
+        if (meds.Count < 2)
         {
             return new InteractionsResponse(
                 CheckStatus.InsufficientData,
@@ -22,9 +22,6 @@ public sealed class GroundedInteractionClient(
                "Для проверки совместимости нужно минимум два препарата."
             );
         }
-
-        // Правило приёма: только если пользователь его не знает
-        var meds = new List<MedicationInput>();
 
         var found = new List<DrugInteraction>();
         var unresolved = new List<(string A, string B)>();

@@ -26,8 +26,7 @@ public class AiController(
     private const int MaxMedications = 6;
     private static readonly Regex ProductPattern = new(@"^[\p{L}\p{N} \-,.()]{2,100}$");
 
-    // общая загрузка, проверка и вызов ИИ для обоих методов.
-    // возвращает либо результат, либо готовый ответ с ошибкой.
+ 
     // загрузка препаратов текущего пользователя по id с проверкой владельца
     private async Task<(List<Medication>? Meds, IActionResult? Error)> LoadOwnedAsync(
         IReadOnlyList<int>? rawIds, CancellationToken ct)
@@ -56,7 +55,7 @@ public class AiController(
     }
 
 
-    // POST api/ai/interactions - только взаимодейсивия
+    // POST api/ai/interactions - только взаимодейсивия (результат кэширется)
     [HttpPost("interactions")]
     [ProducesResponseType(typeof(InteractionsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInteractions(
@@ -79,7 +78,6 @@ public class AiController(
     }
 
     // POST api/ai/medications-intake
-    // Тело: { "medicationIds": [1, 2, 3] }
     // Для каждого препарата: как принимать относительно еды.
     // Сначала значение пользователя, потом поиск (результат кэшируется в резолвере)
     [HttpPost("medications-intake")]
@@ -173,7 +171,7 @@ public class AiController(
         _ => "Не удалось подтвердить по инструкции. Это не значит, что можно."
     };
 
-    // ===== Тестовые эндпоинты (только Development) =====
+    // Тестовые методы
 
     // POST api/ai/test/pair
     // Тело: { "a": { ...MedicationInput }, "b": { ...MedicationInput } }
@@ -188,6 +186,26 @@ public class AiController(
 
         var evidence = await search.CheckPairAsync(request.A, request.B, ct);
         return Ok(evidence);                                               
+    }
+
+    [HttpPost("test/interactions")]
+    [AllowAnonymous]
+    public async Task<ActionResult<InteractionsResponse>> TestInteractions(
+    [FromBody] List<MedicationInput>? meds, CancellationToken ct)
+    {
+        if (!env.IsDevelopment()) return NotFound();
+
+        if (meds is null || meds.Count == 0)
+            return BadRequest("Нужен хотя бы один препарат.");
+
+        if (meds.Count > MaxMedications)
+            return BadRequest($"Не больше {MaxMedications} препаратов.");
+
+        if (meds.Any(m => m is null || string.IsNullOrWhiteSpace(m.Name)))
+            return BadRequest("У каждого препарата должно быть название.");
+
+        var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(meds), ct);
+        return Ok(result);
     }
 
     // POST api/ai/test/meal
@@ -240,7 +258,7 @@ public class AiController(
         m.ReleaseForm);
     private static string? ValidateSettings(MedicationInput m)
     {
-        if (m.Intake is null) return null;   // планировщик подставит IntakeSettings.Default
+        if (m.Intake is null) return null; 
         if (m.Intake.DosesPerDay is < 1 or > 4)
             return $"Приёмов в день: от 1 до 4, передано {m.Intake.DosesPerDay}.";
         if (m.Intake.OffsetMinutes is < 0 or > 240)
