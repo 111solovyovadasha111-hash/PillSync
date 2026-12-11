@@ -18,15 +18,3 @@ public class Medication
     public List<TimeOnly> IntakeTimes { get; set; } = new();
     public ReleaseFormKind ReleaseForm { get; set; } = ReleaseFormKind.Unknown;
 }
-
-public enum ReleaseFormKind
-{
-    Unknown,
-    Tablet,
-    Injection,
-    Solution, // Раствор
-    Drops,
-    Inhaler,
-    Powder,
-    Capsule
-}

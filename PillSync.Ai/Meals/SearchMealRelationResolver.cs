@@ -1,8 +1,9 @@
 ﻿using PillSync.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 
-namespace PillSync.Ai.Meals;
+namespace PillSync.Ai;
 
 
 public class SearchMealRelationResolver(

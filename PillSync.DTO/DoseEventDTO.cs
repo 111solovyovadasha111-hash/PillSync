@@ -1,4 +1,4 @@
-namespace PillSync.Dtos;
+namespace PillSync.DTO;
 
 public class DoseEventDto
 {

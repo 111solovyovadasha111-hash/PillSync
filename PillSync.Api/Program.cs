@@ -5,18 +5,14 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PillSync.Ai;
-using PillSync.Ai.Config;
-using PillSync.Ai.Interactions;
-using PillSync.Ai.Llm;
-using PillSync.Ai.Meals;
-using PillSync.Ai.Pairs;
-using PillSync.Ai.Search;
-using PillSync.Api.Data;
-using PillSync.Api.Data.Cache;
+using PillSync.Ai;
 using PillSync.Models;
 using PillSync.Api.Services;
 using System.Net.Http.Headers;
 using System.Text;
+using PillSync.Data;
+using PillSync.Data.Repositories;
+using PillSync.Data.Repositories.Cache;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -117,11 +113,6 @@ builder.Services.AddOptions<YandexAiOptions>()
         "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true")
     .ValidateOnStart();
 
-// ---------- AI: кэши (репозитории пишет ответственный за БД) ----------
-builder.Services.AddScoped<IPairInteractionCache, PairInteractionCacheRepository>();
-builder.Services.AddScoped<IMealRuleCache, MealRuleCacheRepository>();
-builder.Services.AddScoped<IProductInteractionCache, ProductInteractionCacheRepository>();
-
 // ---------- YandexGPT: только правило приёма относительно еды и вердикт по продукту ----------
 builder.Services.AddHttpClient<ILlmCompletion, YandexFoundationModelsClient>((sp, http) =>
 {
@@ -162,6 +153,16 @@ builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<
     IPasswordHasher<RegistrationCode>,
     PasswordHasher<RegistrationCode>>();
+
+//-------------Регистрация репоз---------------- Амалия
+builder.Services.AddScoped<IMedicationRepository, MedicationRepository>();
+builder.Services.AddScoped<IAnalysisRepository, AnalysisRepository>();
+builder.Services.AddScoped<ILabMeasurementRepository, LabMeasurementRepository>();
+builder.Services.AddScoped<IDoseEventRepository, DoseEventRepository>();
+builder.Services.AddScoped<IRegistrationCodeRepository, RegistrationCodeRepository>();
+builder.Services.AddScoped<IMealRuleCache, MealRuleCacheRepository>();
+builder.Services.AddScoped<IPairInteractionCache, PairInteractionCacheRepository>();
+builder.Services.AddScoped<IProductInteractionCache, ProductInteractionCacheRepository>();
 
 builder.Services.Configure<SmtpOptions>(
     builder.Configuration.GetSection("Smtp"));

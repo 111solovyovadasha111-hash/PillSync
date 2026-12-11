@@ -1,4 +1,4 @@
-using PillSync.Ai.Dto;
+using PillSync.Ai;
 using PillSync.Models;
 
 namespace PillSync.Api.Services;

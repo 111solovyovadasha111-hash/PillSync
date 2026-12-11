@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Data;
+using PillSync.Data;
 
 namespace PillSync.Tests;
 

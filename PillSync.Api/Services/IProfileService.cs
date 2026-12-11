@@ -1,4 +1,4 @@
-using PillSync.Dtos;
+using PillSync.DTO;
 
 namespace PillSync.Api.Services;
 

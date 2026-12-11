@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PillSync.Ai;
-using PillSync.Api.Data;
+using PillSync.Data;
 using PillSync.Models;
 using System.Security.Claims;
 using System.Text.RegularExpressions;

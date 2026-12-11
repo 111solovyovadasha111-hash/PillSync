@@ -17,10 +17,3 @@ public class DoseEvent
     
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow; // Для метрики "создано <= 5 мин"
 }
-
-public enum DoseEventStatus
-{
-    Pending, // Ожидается (не отмечен)
-    Taken,   // Принят
-    Missed   // Пропущен (если просрочили)
-}

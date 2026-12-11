@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Data;
+using PillSync.Data;
 using PillSync.Models;
-using PillSync.Dtos;
+using PillSync.DTO;
 using PillSync.Api.Services;
 
 namespace PillSync.Tests;

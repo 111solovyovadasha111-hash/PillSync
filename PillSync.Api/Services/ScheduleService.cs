@@ -1,4 +1,4 @@
-using PillSync.Api.Data;
+using PillSync.Data;
 using PillSync.Models;
 using Microsoft.EntityFrameworkCore;
 

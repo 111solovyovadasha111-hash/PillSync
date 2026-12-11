@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using PillSync.Models;
 
-namespace PillSync.Dtos;
+namespace PillSync.DTO;
 
 public class MedicationCreateDto
 {

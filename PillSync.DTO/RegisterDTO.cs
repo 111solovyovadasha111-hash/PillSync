@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace PillSync.Dtos;
+namespace PillSync.DTO;
 
 public class RegisterDto
 {

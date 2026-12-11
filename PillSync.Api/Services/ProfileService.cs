@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Data;
-using PillSync.Dtos;
+using PillSync.Data;
+using PillSync.DTO;
 
 namespace PillSync.Api.Services;
 
