@@ -8,11 +8,10 @@ using PillSync.Api.Services;
 
 namespace PillSync.Api.Controllers;
 
-// Только для разработки. Вне Development все методы отвечают 404.
 [ApiController]
 [AllowAnonymous]
 [Route("api/ai/test")]
-public sealed class AiTestController(
+public class AiTestController(
     IWebHostEnvironment env,
     IPairInteractionChecker pairs,
     IInteractionChecker ai,
@@ -26,10 +25,12 @@ public sealed class AiTestController(
 
         base.OnActionExecuting(context);
     }
-
-    // POST api/ai/test/pair
+    /// <summary>
+    /// POST api/ai/test/pair
     // Тело: { "a": { ...MedicationInput }, "b": { ...MedicationInput } }
     // Одна пара через Search API, без расписания
+    /// </summary>
+
     [HttpPost("pair")]
     public async Task<IActionResult> TestPair([FromBody] PairTestRequest? request, CancellationToken ct)
     {
@@ -42,10 +43,12 @@ public sealed class AiTestController(
         var evidence = await pairs.CheckAsync(request.A, request.B, ct);
         return Ok(evidence);
     }
-
-    // POST api/ai/test/interactions
-    // Тело: [ { ...MedicationInput }, ... ]
-    // Полная проверка через CheckInteractionsAsync (статус, пары, предупреждения)
+    /// <summary>
+    /// POST api/ai/test/interactions
+    /// Тело: [ { ...MedicationInput }, ... ]
+    /// Полная проверка через CheckInteractionsAsync (статус, пары, предупреждения)
+    /// </summary>
+   
     [HttpPost("interactions")]
     public async Task<IActionResult> TestInteractions(
         [FromBody] List<MedicationInput>? meds, CancellationToken ct)
@@ -62,10 +65,11 @@ public sealed class AiTestController(
         var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(meds), ct);
         return Ok(result);
     }
-
-    // POST api/ai/test/meal
-    // Тело: { ...MedicationInput }
-    // Правило приёма относительно еды: Search API + YandexGPT + проверка цитаты
+    /// <summary>
+    /// POST api/ai/test/meal
+    /// Тело: { ...MedicationInput }
+    /// Правило приёма относительно еды: Search API + YandexGPT + проверка цитаты
+    /// </summary>
     [HttpPost("meal")]
     public async Task<IActionResult> TestMeal([FromBody] MedicationInput? medication, CancellationToken ct)
     {
@@ -75,10 +79,11 @@ public sealed class AiTestController(
         var fact = await meals.ResolveAsync(medication, ct);
         return Ok(fact);
     }
-
-    // POST api/ai/test/food-interaction
-    // Тело: { "medication": { ...MedicationInput }, "product": "алкоголь" }
-    // Один препарат и один продукт: Search API + YandexGPT + кэш продуктов
+    /// <summary>
+    /// POST api/ai/test/food-interaction
+    /// Тело: { "medication": { ...MedicationInput }, "product": "алкоголь" }
+    /// Один препарат и один продукт: Search API + YandexGPT + кэш продуктов
+    /// </summary>
     [HttpPost("food-interaction")]
     public async Task<IActionResult> TestFoodInteraction(
         [FromBody] FoodInteractionTestRequest? request, CancellationToken ct)
