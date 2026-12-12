@@ -18,15 +18,16 @@ public static class SearchAnswerParser
      ["нет однозначного", "не удалось", "ничего не нашлось", "нет данных", "нет информации", "недостаточно"];
     private static readonly string[] Serious =
         ["серотонинов", "рабдомиолиз", "кровотеч", "блокад", "qt", "угнетение дыхания",
-         "коллапс", "судорог", "летальн", "угрожающ", "осторожн", "контроль", "противопок"];
+         "коллапс", "судорог", "летальн", "угрожающ", "осторожн", "контроль", "нельзя", "нежелательн", "не рекомендуется"];
     // «противопоказан» в любом месте ответа важнее «Да»; «не противопоказано» не считается
     private static readonly Regex ContraindicatedRx = new(
-        @"(?<!не\s)противопоказан", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    @"(?<!\bне\s)(?<!\bнет\s)\bпротивопоказан(?!и)\p{L}*",
+    RegexOptions.IgnoreCase | RegexOptions.Compiled);
     public static (PairVerdict Verdict, string Summary) Classify(string? raw)
     {
         var text = Citations.Replace(raw ?? "", "");
         var bold = Bold.Matches(text).Select(m => m.Groups[1].Value.Trim().ToLowerInvariant());
-        var plain = text.Replace("**", "");
+        var plain = Disclaimer.Replace(text.Replace("**", ""), "").Trim();
         var summary = Summarize(plain);
 
         var headlines = bold.Append(FirstSentence(plain).ToLowerInvariant()).ToList();

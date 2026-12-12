@@ -66,7 +66,6 @@ Unknown — текст об этом прямо не говорит или от�
         {
             var cached = await productCache.GetAsync(key, CacheVersions.Product, ct);
             if (cached is not null)
-                // название препарата берём из текущего запроса, а не из кэша
                 return new ProductFinding(m.Name, cached.Verdict, cached.Evidence, cached.SourceUrl);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -74,29 +73,48 @@ Unknown — текст об этом прямо не говорит или от�
             log.LogWarning("Product cache read failed: {Type}", ex.GetType().Name);
         }
 
-        var answer = await search.AskAsync(
-            $"Можно ли употреблять {product} во время приёма препарата {inn} " +
-            $"(форма выпуска: {ReleaseFormText.Description(m.ReleaseForm)})? " +
-            "Оцени именно эту форму. Есть ли противопоказания или ограничения? " +
-            "Не переноси сведения с других форм или способов введения. " +
-            "Укажи, что написано в инструкции.",
-            ct);
-        Console.WriteLine(answer);
+        SearchAnswer answer;
+        try
+        {
+            answer = await search.AskAsync(
+                $"Можно ли употреблять {product} во время приёма препарата {inn} " +
+                $"(форма выпуска: {ReleaseFormText.Description(m.ReleaseForm)})? " +
+                "Оцени именно эту форму. Есть ли противопоказания или ограничения? " +
+                "Не переноси сведения с других форм или способов введения. " +
+                "Укажи, что написано в инструкции.",
+                ct);
+        }
+        catch (AiUnavailableException)
+        {
+            log.LogInformation("[Product] Unknown: search-unavailable");
+            return new ProductFinding(m.Name, ProductVerdict.Unknown, null, null);
+        }
 
         if (answer.Content is null)
-            return new ProductFinding(m.Name, ProductVerdict.Unknown, null, answer.Source);
+        {
+            log.LogInformation("[Product] Unknown: no-content");
+            return new ProductFinding(m.Name, ProductVerdict.Unknown, null, null);
+        }
 
-        var json = await llm.CompleteAsync(
-            Prompt,
-            $"Продукт: {product}\n" +
-            $"Препарат: {inn}\n" +
-            $"Форма выпуска: {ReleaseFormText.Description(m.ReleaseForm)}\n" +
-            $"Текст:\n{answer.Content}",
-            ct);
+        string? json;
+        try
+        {
+            json = await llm.CompleteAsync(
+                Prompt,
+                $"Продукт: {product}\n" +
+                $"Препарат: {inn}\n" +
+                $"Форма выпуска: {ReleaseFormText.Description(m.ReleaseForm)}\n" +
+                $"Текст:\n{answer.Content}",
+                ct);
+        }
+        catch (AiUnavailableException)
+        {
+            log.LogInformation("[Product] Unknown: llm-unavailable");
+            return new ProductFinding(m.Name, ProductVerdict.Unknown, null, null);
+        }
 
         var finding = Validate(json, answer.Content, answer.Source, inn, product, m.Name);
 
-        // Unknown не кэшируем
         if (finding.Verdict != ProductVerdict.Unknown)
         {
             try
@@ -110,21 +128,19 @@ Unknown — текст об этом прямо не говорит или от�
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Кэш не должен ломать ответ.
                 log.LogWarning("Product cache write failed: {Type}", ex.GetType().Name);
             }
         }
 
         return finding;
     }
-
     private ProductFinding Validate(
         string? json, string sourceText, string? source, string inn, string product, string medName)
     {
         ProductFinding Fail(string code)
         {
-            log.LogDebug("Product check unknown: {Code}", code);
-            return new ProductFinding(medName, ProductVerdict.Unknown, null, source);
+            log.LogInformation("[Product] Unknown: {Code}", code);
+            return new ProductFinding(medName, ProductVerdict.Unknown, null, null);
         }
 
         if (string.IsNullOrWhiteSpace(json)) return Fail("empty");

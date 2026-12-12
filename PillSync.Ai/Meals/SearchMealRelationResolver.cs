@@ -48,7 +48,7 @@ Independent не выводи только из того, что форма ин
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Ключ не логируем: там название препарата.
+             log.LogWarning("Meal cache read failed: {Type}", ex.GetType().Name);
         }
 
         var answer = await search.AskAsync(
@@ -86,7 +86,7 @@ Independent не выводи только из того, что форма ин
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // кыш не должен ломать ответ
+                log.LogWarning("Meal cache write failed: {Type}", ex.GetType().Name);
             }
         }
 

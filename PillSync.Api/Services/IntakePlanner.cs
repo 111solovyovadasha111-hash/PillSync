@@ -19,9 +19,9 @@ public static class IntakePlanner
     private static bool InMealWindow(int minute, int[] meals) =>
         meals.Any(meal => Math.Abs(minute - meal) < MealWindow);
 
-    public sealed record Dose(string Medication, string Time, string Instruction);
-    public sealed record Plan(IReadOnlyList<Dose> Doses, IReadOnlyList<string> AsNeeded, bool AllConstraintsMet);
-    private sealed record Slot(string Name, string Key, IReadOnlyList<(int Min, string Text)> Options);
+    public record Dose(string Medication, string Time, string Instruction);
+    public record Plan(IReadOnlyList<Dose> Doses, IReadOnlyList<string> AsNeeded, bool AllConstraintsMet);
+    private record Slot(string Name, string Key, IReadOnlyList<(int Min, string Text)> Options);
 
     public static Plan Build(
         IReadOnlyList<MedicationInput> meds, IReadOnlyList<DrugInteraction> interactions, MealTimes? meals = null)

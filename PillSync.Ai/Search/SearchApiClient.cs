@@ -2,11 +2,10 @@
 using Microsoft.Extensions.Options;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 
 namespace PillSync.Ai;
 
-public sealed class SearchApiClient(
+public class SearchApiClient(
     HttpClient http,
     IOptions<YandexAiOptions> opt,
     ILogger<SearchApiClient> log) : ISearchApiClient

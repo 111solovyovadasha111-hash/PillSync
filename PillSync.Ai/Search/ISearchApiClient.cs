@@ -1,7 +1,5 @@
 ﻿namespace PillSync.Ai;
 
-public sealed record SearchAnswer(string? Content, string? Source);
-
 public interface ISearchApiClient
 {
     // Бросает AiUnavailableException, если сервис недоступен после повторов.

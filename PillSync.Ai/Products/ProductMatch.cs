@@ -11,8 +11,8 @@ namespace PillSync.Ai;
     // true, если текст говорит именно о продукте
     public static bool SentenceMentionsProduct(string text, string product)
     {
-        var s = Normalize(text);
-        var p = Normalize(product);
+        var s = TextMatch.Normalize(text);
+        var p = TextMatch.Normalize(product);
 
         if (Groups.TryGetValue(p, out var group))
             return group.Any(stem => HasWordStart(s, stem));
@@ -25,14 +25,11 @@ namespace PillSync.Ai;
     // без двух последних букв, но не короче трёх символов.
     public static string Stem(string word)
     {
-        var w = Normalize(word);
+        var w = TextMatch.Normalize(word);
         return w.Length <= 3 ? w : w[..Math.Max(3, w.Length - 2)];
     }
 
     // основа должна начинаться с начала слова.
     private static bool HasWordStart(string text, string stem) =>
         Regex.IsMatch(text, @"(?<!\p{L})" + Regex.Escape(stem));
-
-    private static string Normalize(string s) =>
-        s.Trim().ToLowerInvariant().Replace('ё', 'е');
 }

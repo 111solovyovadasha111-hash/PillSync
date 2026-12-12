@@ -1,2 +1,2 @@
 ﻿namespace PillSync.Ai;
- public sealed record MealValidation(MealFact Fact, string? Reason);
+ public  record MealValidation(MealFact Fact, string? Reason);

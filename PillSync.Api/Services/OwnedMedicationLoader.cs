@@ -3,7 +3,7 @@ using PillSync.Data;
 
 namespace PillSync.Api.Services;
 
-public sealed class OwnedMedicationLoader(AppDbContext db) : IOwnedMedicationLoader
+public class OwnedMedicationLoader(AppDbContext db) : IOwnedMedicationLoader
 {
     public const int MaxMedications = 6;
 

@@ -2,7 +2,7 @@
 
 namespace PillSync.Ai;
 
-public sealed class PairInteractionChecker(
+public class PairInteractionChecker(
     ISearchApiClient search,
     IPairInteractionCache cache,
     ILogger<PairInteractionChecker> log) : IPairInteractionChecker
@@ -48,19 +48,28 @@ public sealed class PairInteractionChecker(
         }
         catch (AiUnavailableException)
         {
+            log.LogInformation("[Pair] Unclear: search-unavailable");
             return new PairEvidence(PairVerdict.Unclear, "Сервис поиска не ответил.", null);
         }
 
         if (answer.Content is null)
+        {
+            log.LogInformation("[Pair] Unclear: no-content");
             return new PairEvidence(PairVerdict.Unclear, "Пустой ответ сервиса.", null);
-
+        }
         var ingA = ReleaseFormText.Ingredient(a);
         var ingB = ReleaseFormText.Ingredient(b);
         if (!TextMatch.IdentityConfirmed(answer.Content, answer.Source, ingA) ||
             !TextMatch.IdentityConfirmed(answer.Content, answer.Source, ingB))
+        {
+            log.LogInformation("[Pair] Unclear: identity");
             return new PairEvidence(PairVerdict.Unclear, "Источник не подтверждает оба препарата.", null);
+        }
 
         var (verdict, summary) = SearchAnswerParser.Classify(answer.Content);
+        if (verdict == PairVerdict.Unclear)
+            log.LogInformation("[Pair] Unclear: unsure");
+
         return new PairEvidence(verdict, summary, answer.Source);
     }
 
