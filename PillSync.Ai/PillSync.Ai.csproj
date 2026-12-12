@@ -11,4 +11,8 @@
     <ProjectReference Include="..\PillSync.DTO\PillSync.DTO.csproj" />
   </ItemGroup>
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="PillSync.Tests" />
+	</ItemGroup>
+
 </Project>

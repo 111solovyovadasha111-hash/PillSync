@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Routing;
 using NUnit.Framework;
 using PillSync.Ai;
-using PillSync.Ai.Products;
 using PillSync.Models;
 
 namespace PillSync.Tests.Ai;

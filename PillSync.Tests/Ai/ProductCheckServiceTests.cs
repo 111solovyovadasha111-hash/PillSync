@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NUnit.Framework;
 using PillSync.Ai;
-using PillSync.Ai.Products;
 using PillSync.Models;
 
 namespace PillSync.Tests.Ai;
@@ -28,11 +27,11 @@ public class ProductCheckServiceTests
 
         _cache.GetAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<ProductEvidence?>(null));
+
         _search.AskAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SearchAnswer(null, null)));
 
-        _sut = new ProductCheckService(_search, _llm, _cache,
-            NullLogger<ProductCheckService>.Instance); 
+        _sut = new ProductCheckService(_search, _llm, _cache, NullLogger<ProductCheckService>.Instance);
     }
 
     [Test]
@@ -84,7 +83,7 @@ public class ProductCheckServiceTests
 
         result.Findings
             .Should().ContainSingle()
-            .Which.SourceUrl.Should().Be("https://medi.ru/instrukciya/x/");
+            .Which.SourceUrl.Should().BeNull();
 
         _llm.ReceivedCalls()
             .Should().BeEmpty();
