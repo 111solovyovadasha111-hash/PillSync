@@ -163,14 +163,14 @@ builder.Services.AddScoped<IMealRelationResolver, SearchMealRelationResolver>();
 builder.Services.AddScoped<IProductCheckService, ProductCheckService>();
 
 // ---------- AI: реализация IYandexAiClient для взаимодействий ----------
-// UseGroundedInteractions = false: MockYandexAiClient, поиск по взаимодействиям не выполняется
+// UseGroundedInteractions = false: MockInteractionChecker, поиск по взаимодействиям не выполняется
 // (пары, еда и продукты всё равно ходят в поиск через свои эндпоинты)
-builder.Services.AddScoped<GroundedInteractionClient>();
-builder.Services.AddScoped<MockYandexAiClient>();
-builder.Services.AddScoped<IYandexAiClient>(sp =>
+builder.Services.AddScoped<GroundedInteractionChecker>();
+builder.Services.AddScoped<MockInteractionChecker>();
+builder.Services.AddScoped<IInteractionChecker>(sp =>
     sp.GetRequiredService<IOptions<YandexAiOptions>>().Value.UseGroundedInteractions
-        ? sp.GetRequiredService<GroundedInteractionClient>()
-        : sp.GetRequiredService<MockYandexAiClient>());
+        ? sp.GetRequiredService<GroundedInteractionChecker>()
+        : sp.GetRequiredService<MockInteractionChecker>());
 
 builder.Services.AddScoped<IMedicationService, MedicationService>();
 builder.Services.AddScoped<IEventService, EventService>();

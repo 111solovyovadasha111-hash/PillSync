@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace PillSync.Ai;
 
-// Универсальный вызов YandexGPT для вычленения инфы о приеме относительно еды
+
 public class YandexFoundationModelsClient(
     HttpClient http, IOptions<YandexAiOptions> opt, ILogger<YandexFoundationModelsClient> log)
     : ILlmCompletion
@@ -59,7 +59,9 @@ public class YandexFoundationModelsClient(
             ? $"gpt://{_opt.FolderId}/{_opt.Model}"
             : $"gpt://{_opt.FolderId}/{_opt.Model}/{_opt.ModelVersion}";
 
-    // Достаёт текст первой альтернативы. Обрезанный ответ (не FINAL) считаем неполным.
+    /// <summary>
+    /// Достаёт текст первой альтернативы. Обрезанный ответ (не FINAL) считаем неполным.
+    /// </summary>
     private string? ExtractText(string raw)
     {
         try

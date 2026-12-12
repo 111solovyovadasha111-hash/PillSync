@@ -33,8 +33,9 @@ Independent не выводи только из того, что форма ин
 Никаких «|», запятых и нескольких значений в поле relation.
 Не используй знания вне текста.
 """;
-
-    // если пользователь не указал как принмать относительно еды -> спросить у SearchAPi -> извлечь правило с помощью ии
+    /// <summary>
+    /// если пользователь не указал как принмать относительно еды -> спросить у SearchAPi -> извлечь правило с помощью ии
+    /// </summary>
     public async Task<MealFact> ResolveAsync(MedicationInput m, CancellationToken ct = default)
     {
         var inn = ReleaseFormText.Ingredient(m).ToLowerInvariant();
@@ -105,8 +106,10 @@ Independent не выводи только из того, что форма ин
     private static readonly Regex DuringRx = new(@"(?<!не\s)во\s+время\s+" + MealNoun, RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex AfterRx = new(@"после\s+" + MealNoun, RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    // какие варианты времени приёма назвала цитата.
-    // натощак не учитываем тк это уточнение, а не время относительно еды
+    /// <summary>
+    /// какие варианты времени приёма назвала цитата.
+    /// натощак не учитываем тк это уточнение, а не время относительно еды
+    /// </summary>
     internal static HashSet<MealRelation> MealCategories(string evidence)
     {
         var core = FastingRx.Replace(evidence, " ");
@@ -155,6 +158,15 @@ Independent не выводи только из того, что форма ин
         return !OtherForms.IsMatch(text);
     }
 
+    /// <summary>
+    /// проверка корректности ии ответа
+    /// </summary>
+    /// <param name="json">ии ответ</param>
+    /// <param name="sourceText">ответ seachApi</param>
+    /// <param name="source">ссылка на источник</param>
+    /// <param name="ingredient"></param>
+    /// <param name="form"></param>
+    /// <returns></returns>
     public static MealValidation Validate(
     string? json, string sourceText, string? source, string ingredient, ReleaseFormKind form)
     {

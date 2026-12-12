@@ -1,7 +1,9 @@
 ﻿namespace PillSync.Ai;
 
-
-public class MockYandexAiClient : IYandexAiClient
+/// <summary>
+/// Заглушка, если при нахождении взаимодействий поставлен UseGroundedInteractions=false в YandexAiOptions
+/// </summary>
+public class MockInteractionChecker : IInteractionChecker
 {
     public Task<InteractionsResponse> CheckInteractionsAsync(
         InteractionCheckRequest request, CancellationToken ct = default)
