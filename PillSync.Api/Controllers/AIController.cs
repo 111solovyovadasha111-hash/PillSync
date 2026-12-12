@@ -15,7 +15,6 @@ namespace PillSync.Api.Controllers;
 public class AiController(
     AppDbContext db,
     IYandexAiClient ai,
-    ISearchApiClient search,
     IMealRelationResolver meals,
     IProductCheckService products,
     IWebHostEnvironment env,
@@ -23,9 +22,12 @@ public class AiController(
 {
     private const int MaxMedications = 6;
     private static readonly Regex ProductPattern = new(@"^[\p{L}\p{N} \-,.()]{2,100}\z");
-
- 
-    // загрузка препаратов текущего пользователя по id с проверкой владельца
+    /// <summary>
+    /// загрузка препаратов текущего пользователя по id с проверкой владельца
+    /// </summary>
+    /// <param name="rawIds"></param>
+    /// <param name="ct"></param>
+    /// <returns></returns>
     private async Task<(List<Medication>? Meds, IActionResult? Error)> LoadOwnedAsync(
         IReadOnlyList<int>? rawIds, CancellationToken ct)
     {
@@ -51,9 +53,13 @@ public class AiController(
 
         return (meds, null);
     }
+    /// <summary>
+    /// POST api/ai/interactions - только взаимодейсивия (результат кэширется)
+    /// </summary>
+    /// <param name="request"></param>
+    /// <param name="ct"></param>
+    /// <returns></returns>
 
-
-    // POST api/ai/interactions - только взаимодейсивия (результат кэширется)
     [HttpPost("interactions")]
     [ProducesResponseType(typeof(InteractionsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInteractions(
@@ -75,9 +81,13 @@ public class AiController(
         }
     }
 
-    // POST api/ai/medications-intake
-    // Для каждого препарата: как принимать относительно еды.
-    // Сначала значение пользователя, потом поиск (результат кэшируется в резолвере)
+    /// <summary>
+    /// POST api/ai/medications-intake - Для каждого препарата: как принимать относительно еды.
+    /// Сначала значение пользователя, потом поиск (результат кэшируется в резолвере)
+    /// </summary>
+    /// <param name="request"></param>
+    /// <param name="ct"></param>
+    /// <returns></returns>
     [HttpPost("medications-intake")]
     [ProducesResponseType(typeof(MedicationsIntakeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -106,7 +116,6 @@ public class AiController(
             }
             catch (AiUnavailableException ex)
             {
-                // Сбой поиска не должен выглядеть как «можно в любое время»
                 log.LogWarning(ex, "Meal rule lookup failed for medication {MedicationId}", med.Id);
                 items.Add(ToIntakeInfo(med, MealRelation.Unknown, 0, null, fromUser: false,
                     recommendation: "Не удалось проверить условия приёма. Попробуйте позже или уточните у фармацевта."));
@@ -132,9 +141,15 @@ public class AiController(
         MealRelation.BeforeOrAfterMeal => "Принимать до или после еды, но не во время.",
         _ => "Условия приёма в инструкции не найдены. Уточните у врача или фармацевта."
     };
-    // POST api/ai/product-check
-    // Тело: { "medicationIds": [1, 2], "product": "алкоголь" }
-    // Можно ли принимать продукт с этими препаратами
+   
+    /// <SS>
+    /// POST api/ai/product-check
+    /// Тело: { "medicationIds": [1, 2], "product": "алкоголь" }
+    /// Можно ли принимать продукт с этими препаратами
+    /// </summary>
+    /// <param name="request"></param>
+    /// <param name="ct"></param>
+    /// <returns></returns>
     [HttpPost("product-check")]
     [ProducesResponseType(typeof(ProductCheckResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> CheckProduct([FromBody] ProductCheckRequest request, CancellationToken ct)

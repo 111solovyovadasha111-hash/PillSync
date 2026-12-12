@@ -1,4 +1,4 @@
-﻿using PillSync.Ai;
+﻿
 
 namespace PillSync.Ai;
 public interface IProductInteractionCache

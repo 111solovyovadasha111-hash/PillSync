@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using PillSync.Models;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using PillSync.Ai;
+
 
 namespace PillSync.Ai;
 

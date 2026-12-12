@@ -1,7 +1,4 @@
-﻿
-
-using PillSync.Ai;
-namespace PillSync.Ai;
+﻿namespace PillSync.Ai;
 
 public interface IProductCheckService
 {
