@@ -8,7 +8,10 @@ namespace PillSync.Ai;
         ["алкоголь"] = ["алкого", "этанол", "спирт", "пив", "вин", "водк"],
     };
 
-    // true, если текст говорит именно о продукте
+    /// <summary>
+    /// true, если текст говорит именно о продукте
+    /// </summary>
+
     public static bool SentenceMentionsProduct(string text, string product)
     {
         var s = TextMatch.Normalize(text);
@@ -22,14 +25,19 @@ namespace PillSync.Ai;
         return words.Length > 0 && words.All(w => HasWordStart(s, Stem(w)));
     }
 
-    // без двух последних букв, но не короче трёх символов.
+    /// <summary>
+    ///  без двух последних букв, но не короче трёх символов
+    /// </summary>
+ 
     public static string Stem(string word)
     {
         var w = TextMatch.Normalize(word);
         return w.Length <= 3 ? w : w[..Math.Max(3, w.Length - 2)];
     }
 
-    // основа должна начинаться с начала слова.
+    /// <summary>
+    /// основа должна начинаться с начала слова
+    /// </summary>
     private static bool HasWordStart(string text, string stem) =>
         Regex.IsMatch(text, @"(?<!\p{L})" + Regex.Escape(stem));
 }

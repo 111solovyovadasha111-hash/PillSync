@@ -1,9 +1,13 @@
 ﻿namespace PillSync.Ai;
 
-// Ответ модели должен опираться на текст поиска: цитата дословная, вещество подтверждено.
+/// <summary>
+/// проверка того, что ии опирается на текст поиска: цитата дословная, вещество подтверждено
+/// </summary>
 internal static class SourceCheck
 {
-    // null — проверка пройдена, иначе код причины
+    /// <summary>
+    /// null — проверка пройдена, else код причины
+    /// </summary>
     public static string? Check(string? evidence, string sourceText, string? source, string ingredient)
     {
         if (!IsVerbatim(evidence, sourceText))

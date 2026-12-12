@@ -3,9 +3,8 @@ using PillSync.Models;
 
 namespace PillSync.Ai;
 
-// Оркестрация правила еды: кэш → поиск → YandexGPT → проверка → кэш.
-// Проверку ответа делает MealRelationValidator.
-public sealed class SearchMealRelationResolver(
+
+public class SearchMealRelationResolver(
     ISearchApiClient search,
     ILlmCompletion llm,
     IMealRuleCache cache,

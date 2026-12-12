@@ -2,11 +2,15 @@
 
 namespace PillSync.Ai;
 
-// Разбор JSON из ответа YandexGPT. Общий для правила еды и проверки продукта.
+/// <summary>
+/// Разбор json из ответа ии
+/// Общий для правила еды и проверки продукта.
+/// </summary>
 internal static class AiJson
 {
-    // Возвращает документ или null. Причина неудачи — в reason (код для лога).
-    // Вызывающий освобождает документ через using.
+    /// <summary>
+    /// Возвращает документ или null. Причина неудачи — в reason
+    /// </summary>
     public static JsonDocument? ReadObject(string? raw, out string? reason)
     {
         reason = null;
@@ -35,7 +39,6 @@ internal static class AiJson
         }
     }
 
-    // Строковое поле или null. Не бросает исключение, если поля нет или тип не строка.
     public static string? GetString(JsonElement root, string name) =>
         root.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.String
             ? p.GetString()

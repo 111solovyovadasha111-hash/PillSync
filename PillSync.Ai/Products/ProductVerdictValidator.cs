@@ -3,10 +3,12 @@ using System.Text.RegularExpressions;
 
 namespace PillSync.Ai;
 
-// Проверка ответа модели по продукту. Без сети и логов: чистая функция.
+/// <summary>
+///  Проверка ответа модели по продукту (без логов)
+/// </summary>
 internal static class ProductVerdictValidator
 {
-    // «разрешено» не может сопровождаться запретом в цитате
+    // разрешено не может сопровождаться запретом в цитате
     private static readonly Regex Prohibition = new(
         @"нельзя|запрещ|противопоказ|не рекомендуется|избегать|исключить|не следует|не допускается",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);

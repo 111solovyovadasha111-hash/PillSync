@@ -2,7 +2,9 @@
 
 namespace PillSync.Ai;
 
-// Проверка ответа модели по правилу еды. Без сети и логов: чистая функция.
+/// <summary>
+/// Проверка ответа ии по правилу еды (без логов)
+/// </summary>
 internal static class MealRelationValidator
 {
     public static MealValidation Validate(
@@ -42,7 +44,6 @@ internal static class MealRelationValidator
         if (MealTextRules.HasAlternativeOffsets(evidence))
             return Reject("alternative-offsets");
 
-        // смещение имеет смысл только для «до» и «после» еды
         if (relation is not (MealRelation.BeforeMeal or MealRelation.AfterMeal))
             offset = 0;
 

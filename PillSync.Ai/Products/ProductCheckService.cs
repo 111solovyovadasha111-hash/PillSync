@@ -4,9 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace PillSync.Ai;
 
-// Оркестрация проверки продукта: кэш → поиск → YandexGPT → проверка → кэш.
-// Проверку ответа делает ProductVerdictValidator.
-public sealed class ProductCheckService(
+public class ProductCheckService(
     ISearchApiClient search,
     ILlmCompletion llm,
     IProductInteractionCache productCache,
@@ -18,13 +16,16 @@ public sealed class ProductCheckService(
         string product, IReadOnlyList<MedicationInput> meds, CancellationToken ct = default)
     {
         var findings = new List<ProductFinding>(meds.Count);
-        foreach (var m in meds)   // последовательно: Search API принимает 1 запрос в секунду
+        foreach (var m in meds) 
             findings.Add(await CheckOneAsync(product, m, ct));
 
         return new ProductCheckResult(Aggregate(findings), findings);
     }
 
-    // худший результат побеждает, неизвестное никогда не становится разрешённым
+
+    /// <summary>
+    /// худший результат побеждает и не разрешает неизвестное
+    /// </summary>
     public static ProductVerdict Aggregate(IReadOnlyCollection<ProductFinding> findings)
     {
         if (findings.Count == 0) return ProductVerdict.Unknown;
@@ -36,6 +37,9 @@ public sealed class ProductCheckService(
         return ProductVerdict.Allowed;
     }
 
+    /// <summary>
+    /// проверка одной пары продукт-препарат (кэш-SearchApi-ии-валидация-кэш)
+    /// </summary>
     private async Task<ProductFinding> CheckOneAsync(string product, MedicationInput m, CancellationToken ct)
     {
         var inn = ReleaseFormText.Ingredient(m);

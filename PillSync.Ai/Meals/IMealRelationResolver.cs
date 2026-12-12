@@ -1,7 +1,7 @@
 ﻿
 namespace PillSync.Ai;
 /// <summary>
-/// извлекает правило приёма препарата относительно еды. (searchApi -> парс ответа через ии)
+/// извлекает правило приёма препарата относительно еды. (кэш - SearchApi - парс черз ии - валидация - кэш)
 /// </summary>
 public interface IMealRelationResolver
 {

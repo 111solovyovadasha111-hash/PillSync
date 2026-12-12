@@ -2,7 +2,7 @@
 namespace PillSync.Ai;
 
 /// <summary>
-/// Нахождение взаимодействий между препаратами
+/// Нахождение взаимодействий между препаратами (кэш - SearchApi - парс - кэш)
 /// </summary>
 public interface IInteractionChecker
 {

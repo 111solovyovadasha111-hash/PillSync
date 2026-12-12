@@ -3,7 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace PillSync.Ai;
 
-// Правила, которые сопоставляют цитату с вариантом времени приёма.
+/// <summary>
+/// Правила, сопостовляющие цитату с вариантом времени приема
+/// </summary>
 internal static class MealTextRules
 {
     private const string MealNoun = @"(?:еды|едой|еду|еде|при[её]м[аеуом]?\s+пищи)";
@@ -20,7 +22,9 @@ internal static class MealTextRules
 
     public static bool MentionsMeal(string text) => MealMention.IsMatch(text);
 
-    // какие варианты времени назвала цитата; натощак не учитываем, это уточнение
+    /// <summary>
+    /// какие варианты времени назвала цитата (без учета натощак)
+    /// </summary>
     public static HashSet<MealRelation> MealCategories(string evidence)
     {
         var core = FastingRx.Replace(evidence, " ");
@@ -42,7 +46,9 @@ internal static class MealTextRules
         _ => MealCategories(evidence) is { Count: 1 } set && set.Contains(relation)
     };
 
-    // «через 1 час до или через 2–3 часа» — альтернативы с цифрами, сами не выбираем
+    /// <summary>
+    /// «через 1 час до или через 2–3 часа» — альтернативы с цифрами, сами не выбираем
+    /// </summary>
     public static bool HasAlternativeOffsets(string evidence) =>
         Regex.IsMatch(evidence, @"\d") && evidence.Contains(" или ", StringComparison.OrdinalIgnoreCase);
 }
