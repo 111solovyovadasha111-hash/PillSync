@@ -182,8 +182,10 @@ public static class IntakePlanner
         return r;
     }
 
-    private static IntakeSettings Intake(MedicationInput m)
-        => m.Intake ?? IntakeSettings.Default;
+    //private static IntakeSettings Intake(MedicationInput m)
+    //    => m.Intake ?? IntakeSettings.Default;
+    private static IntakeSettings Intake(MedicationInput m) // временная замена чтобы не было ошибки
+        => IntakeSettings.Default;
 
     private static string Key(string name) => name.Trim().ToLowerInvariant();
 

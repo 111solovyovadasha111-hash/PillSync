@@ -7,7 +7,7 @@ public interface IMealRuleCache
         string activeIngredient, string releaseForm, string parserVersion,
         CancellationToken ct = default);
 
-    // Unknown сюда не передаём: AI-часть его не кэширует
+    // Unknown сюда не передаём 
     Task SetAsync(
         string activeIngredient, string releaseForm, MealFact fact,
         string parserVersion, DateTime expiresAtUtc, CancellationToken ct = default);

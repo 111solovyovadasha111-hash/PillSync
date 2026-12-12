@@ -1,23 +1,27 @@
-﻿using PillSync.Ai;
+﻿using FluentAssertions;
+using Microsoft.AspNetCore.Routing;
+using NUnit.Framework;
+using PillSync.Ai;
 using PillSync.Models;
+
 namespace PillSync.Tests.Ai;
 
+[TestFixture]
 public class ProductAggregateTests
 {
     private static ProductFinding F(ProductVerdict v) => new("Препарат", v, null, null);
 
-    [Fact]
+    [Test]
     public void Empty_list_is_unknown()
-        => Assert.Equal(ProductVerdict.Unknown,
-            ProductCheckService.Aggregate(new List<ProductFinding>()));
+        => ProductCheckService.Aggregate(new List<ProductFinding>())
+            .Should().Be(ProductVerdict.Unknown);
 
-    [Theory]
-    [InlineData(new[] { ProductVerdict.Forbidden, ProductVerdict.Allowed }, ProductVerdict.Forbidden)]
-    [InlineData(new[] { ProductVerdict.Unknown, ProductVerdict.Limited }, ProductVerdict.Unknown)]
-    [InlineData(new[] { ProductVerdict.Unknown, ProductVerdict.Allowed }, ProductVerdict.Unknown)]
-    [InlineData(new[] { ProductVerdict.Limited, ProductVerdict.Allowed }, ProductVerdict.Limited)]
-    [InlineData(new[] { ProductVerdict.Allowed }, ProductVerdict.Allowed)]
+    [TestCase(new[] { ProductVerdict.Forbidden, ProductVerdict.Allowed }, ProductVerdict.Forbidden)]
+    [TestCase(new[] { ProductVerdict.Unknown, ProductVerdict.Limited }, ProductVerdict.Unknown)]
+    [TestCase(new[] { ProductVerdict.Unknown, ProductVerdict.Allowed }, ProductVerdict.Unknown)]
+    [TestCase(new[] { ProductVerdict.Limited, ProductVerdict.Allowed }, ProductVerdict.Limited)]
+    [TestCase(new[] { ProductVerdict.Allowed }, ProductVerdict.Allowed)]
     public void Worst_verdict_wins(ProductVerdict[] verdicts, ProductVerdict expected)
-        => Assert.Equal(expected,
-            ProductCheckService.Aggregate(verdicts.Select(F).ToList()));
+        => ProductCheckService.Aggregate(verdicts.Select(F).ToList())
+            .Should().Be(expected);
 }

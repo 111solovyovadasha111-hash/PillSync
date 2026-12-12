@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using PillSync.Ai;
-using PillSync.Ai;
 using PillSync.Models;
 using PillSync.Api.Services;
 using System.Net.Http.Headers;
