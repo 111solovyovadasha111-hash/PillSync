@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace PillSync.Ai;
+namespace PillSync.DTO;
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum InteractionSeverity
 {

@@ -1,4 +1,4 @@
-﻿
+﻿using PillSync.Ai.Dto;
 namespace PillSync.Ai;
 
 /// <summary>

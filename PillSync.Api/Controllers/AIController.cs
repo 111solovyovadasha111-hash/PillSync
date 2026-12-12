@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PillSync.Ai;
 using PillSync.Ai.Dto;
-using PillSync.Ai.Products;
 using PillSync.Api.Extensions;
 using PillSync.Api.Mapping;
 using PillSync.Api.Services;
@@ -14,7 +13,7 @@ namespace PillSync.Api.Controllers;
 [Authorize]
 [Route("api/ai")]
 public class AiController(
-    IYandexAiClient ai,
+    IInteractionChecker ai,
     IProductCheckService products,
     IOwnedMedicationLoader medications,
     IMedicationIntakeService intake) : ControllerBase
