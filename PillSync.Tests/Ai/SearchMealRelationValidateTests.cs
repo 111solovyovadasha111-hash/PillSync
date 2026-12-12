@@ -1,4 +1,4 @@
-﻿using PillSync.Ai.Meals;
+﻿using PillSync.Ai;
 using PillSync.Models;
 
 namespace PillSync.Tests.Ai;
