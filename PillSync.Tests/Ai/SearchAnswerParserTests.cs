@@ -11,20 +11,24 @@ public class SearchAnswerParserTests
     [TestCase("Да, сочетание противопоказано.", PairVerdict.Contraindicated)]
     [TestCase("**Противопоказано**: риск миопатии и рабдомиолиза.", PairVerdict.Contraindicated)]
     [TestCase("**Да**, сочетание **противопоказано**: снижение сократимости миокарда, гипотензия, AV-блокада.", PairVerdict.Contraindicated)]
-    // Осторожность
+    
+    // осторожность
     [TestCase("**Да**, необходимо снизить дозу азатиоприна до **четверти** от обычной.", PairVerdict.Caution)]
     [TestCase("**Да**, требуется осторожность и контроль давления.", PairVerdict.Caution)]
     [TestCase("**Да**, требуется контроль.[1]", PairVerdict.Caution)]
     [TestCase("Да.", PairVerdict.Caution)]
-    // Не найдено
+    
+    // не найдено
     [TestCase("Ничего не найдено.", PairVerdict.NotFound)]
     [TestCase("Ничего не найдено.[1][3]", PairVerdict.NotFound)]
     [TestCase("**Нет**, взаимодействий не выявлено.", PairVerdict.NotFound)]
-    // Не найдено, но описан серьёзный риск: не чистый результат
+    
+    // не найдено, но описан серьёзный риск -> не чистый результат
     [TestCase("**Не найдено**, но возможны **кровотечения**.", PairVerdict.Unclear)]
     [TestCase("**Взаимодействие не найдено.** Описаны **судороги** и **серотониновый синдром**.", PairVerdict.Unclear)]
     [TestCase("Ничего не найдено. Описаны судороги при передозировке.", PairVerdict.Unclear)]
-    // Неясно
+    
+    // неясно
     [TestCase("**Нет однозначного ответа** на этот вопрос.", PairVerdict.Unclear)]
     [TestCase("**Нет однозначного ответа**. Линезолид нельзя сочетать с ИОЗС.", PairVerdict.Unclear)]
     [TestCase("Не удалось получить надёжный ответ.", PairVerdict.Unclear)]
@@ -62,10 +66,11 @@ public class SearchAnswerParserTests
 
         var (_, summary) = SearchAnswerParser.Classify(raw);
 
-        summary.Should().NotContain("[1]");
-        summary.Should().NotContain("**");
-        summary.Should().NotContain("проконсультироваться");
-        summary.Should().Contain("взаимодействий не найдено");
+        summary.Should()
+            .NotContain("[1]")
+            .And.NotContain("**")
+            .And.NotContain("проконсультироваться")
+            .And.Contain("взаимодействий не найдено");
     }
 
     [Test]

@@ -16,9 +16,10 @@ public class TextMatchTests
     {
         var result = TextMatch.Normalize("**До или после приёма** [1][3].");
 
-        result.Should().NotContain("[");
-        result.Should().NotContain("**");
-        result.Should().Be("до или после приема.");
+        result.Should()
+            .NotContain("[")
+            .And.NotContain("**")
+            .And.Be("до или после приема.");
     }
 
     [Test]

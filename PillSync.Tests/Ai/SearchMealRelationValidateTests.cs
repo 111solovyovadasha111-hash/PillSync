@@ -42,7 +42,7 @@ public class SearchMealRelationValidateTests
     [Test]
     public void Other_form_only_is_Unknown()
     {
-        // Источник говорит о капсулах, а препарат — таблетки
+        // в истичнике капсулы, а препарат это таблетки
         var fact = Run("BeforeMeal", 30, "за 30 минут до еды",
             "Капсулы принимают за 30 минут до еды.", ReleaseFormKind.Tablet);
 
@@ -61,7 +61,7 @@ public class SearchMealRelationValidateTests
     [Test]
     public void Fasting_with_before_meal_detail_is_Unknown_for_fasting()
     {
-        // Правило «натощак, за 30 минут до еды» — это BeforeMeal, а не Fasting
+        // натощак, за 30 минут до еды это не натощак
         var fact = Run("Fasting", 0, "натощак, за 30 минут до еды",
             "Таблетки принимают натощак, за 30 минут до еды.", ReleaseFormKind.Tablet);
 
