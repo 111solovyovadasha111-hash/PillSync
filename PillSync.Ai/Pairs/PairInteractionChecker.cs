@@ -23,7 +23,6 @@ public class PairInteractionChecker(
 
         var result = await AskPairAsync(a, b, ct);
 
-        // Unclear не кэшируем
         if (result.Verdict != PairVerdict.Unclear)
         {
             var days = result.Verdict is PairVerdict.Contraindicated or PairVerdict.Caution ? 30 : 7;
@@ -84,7 +83,7 @@ public class PairInteractionChecker(
             $"Есть ли клинически значимое взаимодействие между препаратом {nameA} (форма выпуска: {formA}) " +
             $"и препаратом {nameB} (форма выпуска: {formB})? " +
             "Оцени именно указанные формы. Не переноси ограничения для других форм или способов введения. " +
-            "Начни ответ со слова «Да» или «Нет», затем кратко опиши риск. " +
+            "Начни ответ со слова "Да" или "Нет", затем кратко опиши риск. " +
             "Укажи, противопоказано сочетание или требует осторожности. " +
             "Если для этих форм данных недостаточно, так и напиши.";
     }

@@ -20,7 +20,7 @@ namespace PillSync.Ai;
         if (Groups.TryGetValue(p, out var group))
             return group.Any(stem => HasWordStart(s, stem));
 
-        // Составной продукт: каждое слово должно встретиться, например «апельсиновый сок».
+        // Составной продукт: каждое слово должно встретиться, например "апельсиновый сок".
         var words = p.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return words.Length > 0 && words.All(w => HasWordStart(s, Stem(w)));
     }

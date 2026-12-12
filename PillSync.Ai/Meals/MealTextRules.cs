@@ -47,7 +47,7 @@ internal static class MealTextRules
     };
 
     /// <summary>
-    /// «через 1 час до или через 2–3 часа» — альтернативы с цифрами, сами не выбираем
+    /// "через 1 час до или через 2–3 часа" — альтернативы с цифрами, сами не выбираем
     /// </summary>
     public static bool HasAlternativeOffsets(string evidence) =>
         Regex.IsMatch(evidence, @"\d") && evidence.Contains(" или ", StringComparison.OrdinalIgnoreCase);

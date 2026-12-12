@@ -4,7 +4,9 @@ using System.Text.RegularExpressions;
 namespace PillSync.Ai;
 
 
-// перевод SearchAPI в вердикт о взаимодействии препаратов
+/// <summary>
+/// перевод SearchAPI в вердикт о взаимодействии препаратов
+/// </summary>
 public static class SearchAnswerParser
 {
     private static readonly Regex Bold = new(@"\*\*(.+?)\*\*", RegexOptions.Singleline);
@@ -19,7 +21,10 @@ public static class SearchAnswerParser
     private static readonly string[] Serious =
         ["серотонинов", "рабдомиолиз", "кровотеч", "блокад", "qt", "угнетение дыхания",
          "коллапс", "судорог", "летальн", "угрожающ", "осторожн", "контроль", "нельзя", "нежелательн", "не рекомендуется"];
-    // «противопоказан» в любом месте ответа важнее «Да»; «не противопоказано» не считается
+
+    /// <summary>
+    /// "противопоказан" самое сильное условие ("не противопоказано" не считается)
+    /// </summary>
     private static readonly Regex ContraindicatedRx = new(
     @"(?<!\bне\s)(?<!\bнет\s)\bпротивопоказан(?!и)\p{L}*",
     RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -32,7 +37,7 @@ public static class SearchAnswerParser
 
         var headlines = bold.Append(FirstSentence(plain).ToLowerInvariant()).ToList();
 
-        // противопоказание в полном тексте. Стоит раньше «нет однозначного»:
+        // противопоказание
         if (ContraindicatedRx.IsMatch(plain))
             return (PairVerdict.Contraindicated, summary);
 
