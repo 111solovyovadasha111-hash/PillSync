@@ -4,7 +4,6 @@ using PillSync.Models;
 namespace PillSync.Ai;
 
 public sealed class GroundedInteractionClient(
-    ISearchApiClient search,
     IPairInteractionChecker interactionChecker,
     ILogger<GroundedInteractionClient> log) : IYandexAiClient
 {
