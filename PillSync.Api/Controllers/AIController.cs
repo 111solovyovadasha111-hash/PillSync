@@ -1,11 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PillSync.Ai;
-using PillSync.Data;
+using PillSync.Api.Extensions;
+using PillSync.Api.Mapping;
+using PillSync.Api.Services;
 using PillSync.Models;
-using System.Security.Claims;
-using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
 
 namespace PillSync.Api.Controllers;
 
@@ -13,81 +12,30 @@ namespace PillSync.Api.Controllers;
 [Authorize]
 [Route("api/ai")]
 public class AiController(
-    AppDbContext db,
     IYandexAiClient ai,
-    IMealRelationResolver meals,
     IProductCheckService products,
-    IWebHostEnvironment env,
-    ILogger<AiController> log) : ControllerBase
+    IOwnedMedicationLoader medications,
+    IMedicationIntakeService intake) : ControllerBase
 {
-    private const int MaxMedications = 6;
-    private static readonly Regex ProductPattern = new(@"^[\p{L}\p{N} \-,.()]{2,100}\z");
     /// <summary>
-    /// загрузка препаратов текущего пользователя по id с проверкой владельца
+    /// POST api/ai/interactions: только взаимодействия (результат кэшируется)
     /// </summary>
-    /// <param name="rawIds"></param>
-    /// <param name="ct"></param>
-    /// <returns></returns>
-    private async Task<(List<Medication>? Meds, IActionResult? Error)> LoadOwnedAsync(
-        IReadOnlyList<int>? rawIds, CancellationToken ct)
-    {
-        var ids = rawIds?.Distinct().ToList() ?? [];
-        if (ids.Count == 0)
-            return (null, BadRequest(new { error = "Передайте хотя бы один препарат." }));
-        if (ids.Count > MaxMedications)
-            return (null, BadRequest(new { error = $"Не больше {MaxMedications} препаратов за запрос." }));
-
-        // UserId только из JWT
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (userId is null)
-            return (null, Unauthorized());
-
-        var meds = await db.Medications
-            .Where(m => m.UserId == userId && ids.Contains(m.Id))
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        // чужой и несуществующий id неотличимы
-        if (meds.Count != ids.Count)
-            return (null, NotFound(new { error = "Один или несколько препаратов не найдены." }));
-
-        return (meds, null);
-    }
-    /// <summary>
-    /// POST api/ai/interactions - только взаимодейсивия (результат кэширется)
-    /// </summary>
-    /// <param name="request"></param>
-    /// <param name="ct"></param>
-    /// <returns></returns>
-
     [HttpPost("interactions")]
     [ProducesResponseType(typeof(InteractionsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetInteractions(
         [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
     {
-        var (meds, error) = await LoadOwnedAsync(request.MedicationIds, ct);
+        var (meds, error) = await LoadAsync(request.MedicationIds, ct);
         if (error is not null) return error;
 
-        try
-        {
-            var inputs = meds!.Select(ToInput).ToList();
-            var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(inputs), ct);
-            return Ok(result);
-        }
-        catch (AiUnavailableException)
-        {
-            return StatusCode(StatusCodes.Status502BadGateway,
-                "Сервис проверки временно недоступен. Попробуйте позже.");
-        }
+        var inputs = meds!.Select(m => m.ToAiInput()).ToList();
+        var result = await ai.CheckInteractionsAsync(new InteractionCheckRequest(inputs), ct);
+        return Ok(result);
     }
 
     /// <summary>
-    /// POST api/ai/medications-intake - Для каждого препарата: как принимать относительно еды.
-    /// Сначала значение пользователя, потом поиск (результат кэшируется в резолвере)
+    /// POST api/ai/medications-intake: как принимать препарат относительно еды (результат кэшируется)
     /// </summary>
-    /// <param name="request"></param>
-    /// <param name="ct"></param>
-    /// <returns></returns>
     [HttpPost("medications-intake")]
     [ProducesResponseType(typeof(MedicationsIntakeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -95,98 +43,59 @@ public class AiController(
     public async Task<IActionResult> GetMedicationsIntake(
         [FromBody] InteractionCheckByIdsRequest request, CancellationToken ct)
     {
-        var (meds, error) = await LoadOwnedAsync(request.MedicationIds, ct);
+        var (meds, error) = await LoadAsync(request.MedicationIds, ct);
         if (error is not null) return error;
 
-        var items = new List<MedicationIntakeInfo>();
-
-        foreach (var med in meds!)
-        {
-            // правило уже задано пользователем -> поиск не запускаем
-            if (med.MealRelation != MealRelation.Unknown)
-            {
-                items.Add(ToIntakeInfo(med, med.MealRelation, med.MealOffsetMinutes, null, fromUser: true));
-                continue;
-            }
-
-            try
-            {
-                var fact = await meals.ResolveAsync(ToInput(med), ct);
-                items.Add(ToIntakeInfo(med, fact.Relation, fact.OffsetMinutes, fact.SourceUrl, fromUser: false));
-            }
-            catch (AiUnavailableException ex)
-            {
-                log.LogWarning(ex, "Meal rule lookup failed for medication {MedicationId}", med.Id);
-                items.Add(ToIntakeInfo(med, MealRelation.Unknown, 0, null, fromUser: false,
-                    recommendation: "Не удалось проверить условия приёма. Попробуйте позже или уточните у фармацевта."));
-            }
-        }
-
-        return Ok(new MedicationsIntakeResponse(items));
+        return Ok(await intake.GetAsync(meds!, ct));
     }
 
-    private static MedicationIntakeInfo ToIntakeInfo(
-        Medication m, MealRelation relation, int offset, string? sourceUrl, bool fromUser,
-        string? recommendation = null) =>
-        new(m.Id, m.Name, relation, offset, sourceUrl, fromUser,
-            recommendation ?? IntakeText(relation, offset));
-
-    private static string IntakeText(MealRelation relation, int offset) => relation switch
-    {
-        MealRelation.WithMeal => "Принимать во время еды.",
-        MealRelation.BeforeMeal => $"Принимать за {offset} мин до еды.",
-        MealRelation.AfterMeal => $"Принимать через {offset} мин после еды.",
-        MealRelation.Fasting => "Принимать натощак.",
-        MealRelation.Independent => "Приём пищи не влияет на приём.",
-        MealRelation.BeforeOrAfterMeal => "Принимать до или после еды, но не во время.",
-        _ => "Условия приёма в инструкции не найдены. Уточните у врача или фармацевта."
-    };
-   
-    /// <SS>
-    /// POST api/ai/product-check
+    /// <summary>
+    /// POST api/ai/product-check: взаимодействие препаратов и продукта (результат кэшируется)
     /// Тело: { "medicationIds": [1, 2], "product": "алкоголь" }
-    /// Можно ли принимать продукт с этими препаратами
     /// </summary>
-    /// <param name="request"></param>
-    /// <param name="ct"></param>
-    /// <returns></returns>
     [HttpPost("product-check")]
     [ProducesResponseType(typeof(ProductCheckResponse), StatusCodes.Status200OK)]
-    public async Task<IActionResult> CheckProduct([FromBody] ProductCheckRequest request, CancellationToken ct)
+    public async Task<IActionResult> CheckProduct(
+        [FromBody] ProductCheckRequest request, CancellationToken ct)
     {
-        var product = request.Product?.Trim() ?? "";
-        if (!ProductPattern.IsMatch(product))
+        var product = ProductInputRules.Normalize(request.Product);
+        if (product is null)
             return BadRequest(new { error = "Укажите продукт: от 2 до 100 букв, цифр и знаков препинания." });
 
-        var (meds, error) = await LoadOwnedAsync(request.MedicationIds, ct);
+        var (meds, error) = await LoadAsync(request.MedicationIds, ct);
         if (error is not null) return error;
 
-        try
-        {
-            var inputs = meds!.Select(ToInput).ToList();
-            var result = await products.CheckAsync(product, inputs, ct);
-            return Ok(new ProductCheckResponse(
-                result.Verdict, product, result.Findings, MessageFor(result.Verdict)));
-        }
-        catch (AiUnavailableException ex)
-        {
-            log.LogWarning(ex, "Product check failed");
-            return StatusCode(StatusCodes.Status502BadGateway,
-                new { error = "Сервис проверки временно недоступен. Попробуйте позже." });
-        }
+        var inputs = meds!.Select(m => m.ToAiInput()).ToList();
+        var result = await products.CheckAsync(product, inputs, ct);
+
+        return Ok(new ProductCheckResponse(
+            result.Verdict, product, result.Findings, ProductVerdictMessage.For(result.Verdict)));
     }
 
-    private static string MessageFor(ProductVerdict v) => v switch
+    /// <summary>
+    /// Загрузка препаратов текущего пользователя и перевод ошибок в HTTP-ответ.
+    /// </summary>
+    private async Task<(IReadOnlyList<Medication>? Meds, IActionResult? Error)> LoadAsync(
+        IReadOnlyList<int>? ids, CancellationToken ct)
     {
-        ProductVerdict.Forbidden => "По инструкции сочетание противопоказано. Не принимайте вместе, пока не обсудите с врачом.",
-        ProductVerdict.Limited => "Есть ограничения. Уточните условия у врача или фармацевта.",
-        ProductVerdict.Allowed => "В инструкции прямо разрешено. Это не гарантия безопасности.",
-        _ => "Не удалось подтвердить по инструкции. Это не значит, что можно."
-    };
+        var userId = User.GetUserId();
+        if (userId is null)
+            return (null, Unauthorized());
 
-    private static MedicationInput ToInput(Medication m) =>
-    new(
-        m.Name,
-        m.ActiveIngredient,
-        m.ReleaseForm);
+        var result = await medications.LoadAsync(userId, ids, ct);
+        if (result.IsSuccess)
+            return (result.Medications, null);
+
+        IActionResult error = result.Error switch
+        {
+            MedicationLoadError.NoIds => BadRequest(new { error = "Передайте хотя бы один препарат." }),
+            MedicationLoadError.TooMany => BadRequest(new
+            {
+                error = $"Не больше {OwnedMedicationLoader.MaxMedications} препаратов за запрос."
+            }),
+            _ => NotFound(new { error = "Один или несколько препаратов не найдены." })
+        };
+
+        return (null, error);
+    }
 }

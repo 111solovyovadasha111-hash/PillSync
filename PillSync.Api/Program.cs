@@ -12,6 +12,7 @@ using System.Text;
 using PillSync.Data;
 using PillSync.Data.Repositories;
 using PillSync.Data.Repositories.Cache;
+using PillSync.Api.Filters;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -105,6 +106,13 @@ builder.Services.AddCors(options =>
 });
 
 // 7. Дашин код (AI)
+builder.Services.AddScoped<IOwnedMedicationLoader, OwnedMedicationLoader>();
+builder.Services.AddScoped<IMedicationIntakeService, MedicationIntakeService>();
+
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<AiUnavailableExceptionFilter>();
+});
 builder.Services.AddOptions<YandexAiOptions>()
     .BindConfiguration(YandexAiOptions.SectionName)
     .Validate(o => !o.UseSearch
