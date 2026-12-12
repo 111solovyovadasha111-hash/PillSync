@@ -1,6 +1,6 @@
 ﻿namespace PillSync.Ai;
 /// <summary>
-/// извлекает информацию о взаимодействии препаратов и продукта. (searchApi -> парс ответа через ии)
+/// извлекает информацию о взаимодействии препаратов и продукта. (кэш - SearchApi - парс черз ии - валидация - кэш)
 /// </summary>
 public interface IProductCheckService
 {
