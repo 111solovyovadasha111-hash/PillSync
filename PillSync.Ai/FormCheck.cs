@@ -15,11 +15,11 @@ internal static class FormCheck
         [ReleaseFormKind.Solution] = new(@"раствор", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         [ReleaseFormKind.Drops] = new(@"капл", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         [ReleaseFormKind.Inhaler] = new(@"ингал", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        [ReleaseFormKind.Powder] = new(@"порошк", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        [ReleaseFormKind.Powder] = new(@"порош", RegexOptions.IgnoreCase | RegexOptions.Compiled),
     };
 
     private static readonly Regex OtherForms = new(
-        @"капсул|таблет|раствор|инъекц|внутривен|внутримышеч|подкожн|капл|ингал|порошк|суспенз|сироп|гел|мазь|свеч",
+        @"капсул|таблет|раствор|инъекц|внутривен|внутримышеч|подкожн|капл|ингал|порош|суспенз|сироп|гел|мазь|свеч",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static bool Confirmed(string text, ReleaseFormKind form)

@@ -27,8 +27,8 @@ public class AiTestController(
     }
     /// <summary>
     /// POST api/ai/test/pair
-    // Тело: { "a": { ...MedicationInput }, "b": { ...MedicationInput } }
-    // Одна пара через Search API, без расписания
+    /// Тело: { "a": { ...MedicationInput }, "b": { ...MedicationInput } }
+    /// Одна пара через Search API, без расписания
     /// </summary>
 
     [HttpPost("pair")]
