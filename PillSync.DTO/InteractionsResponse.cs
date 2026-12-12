@@ -1,11 +1,11 @@
 ﻿using PillSync.DTO;
 
-namespace PillSync.Ai.Dto;
+namespace PillSync.DTO;
 
 public record InteractionsResponse(
     CheckStatus Status,
     IReadOnlyList<DrugInteraction> Interactions,
     string? Message)
 {
-    public string Disclaimer => AiTexts.Disclaimer;
+    public string Disclaimer => ApiTexts.Disclaimer;
 }

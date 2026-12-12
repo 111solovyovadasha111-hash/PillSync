@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using PillSync.Ai;
+using PillSync.DTO;
 using PillSync.Api.Services;
 
 namespace PillSync.Api.Controllers;
@@ -14,7 +15,7 @@ namespace PillSync.Api.Controllers;
 public sealed class AiTestController(
     IWebHostEnvironment env,
     IPairInteractionChecker pairs,
-    IYandexAiClient ai,
+    IInteractionChecker ai,
     IMealRelationResolver meals,
     IProductCheckService products) : Controller
 {

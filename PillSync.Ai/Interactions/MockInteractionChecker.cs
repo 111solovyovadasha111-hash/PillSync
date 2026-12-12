@@ -1,5 +1,4 @@
-﻿using PillSync.Ai.Dto;
-using PillSync.DTO;
+﻿using PillSync.DTO;
 
 namespace PillSync.Ai;
 

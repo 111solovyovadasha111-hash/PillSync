@@ -1,4 +1,4 @@
 ﻿using PillSync.DTO;
 
-namespace PillSync.Ai.Dto;
+namespace PillSync.Ai;
 public record InteractionCheckRequest(IReadOnlyList<MedicationInput> Medications);
