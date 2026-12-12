@@ -10,7 +10,6 @@ public class SearchApiClient(
     IOptions<YandexAiOptions> opt,
     ILogger<SearchApiClient> log) : ISearchApiClient
 {
-    // static: лимит общий для всех экземпляров typed HttpClient
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static DateTime _lastCall = DateTime.MinValue;
 
@@ -37,11 +36,17 @@ public class SearchApiClient(
             return new SearchAnswer(null, null);
         }
     }
-
+    /// <summary>
+    /// проверка флагов, которые searchApi ставит при отказе отвечать
+    /// </summary>
+    /// <param name="root"></param>
+    /// <returns></returns>
     private static bool IsRejected(JsonElement root) =>
         Flag(root, "isAnswerRejected") || Flag(root, "isBulletAnswer") || Flag(root, "isProblematicAnswer");
 
-    // Один вызов с ограничением частоты и повторами. Возвращает сырой JSON или null.
+    /// <summary>
+    /// Один вызов с ограничением частоты и повторами. Возвращает сырой json или null
+    /// </summary>
     private async Task<string?> SendAsync(string question, CancellationToken ct)
     {
         var o = opt.Value;
@@ -79,7 +84,10 @@ public class SearchApiClient(
         return null;
     }
 
-    // Корневой объект ответа или null. Если корень массив, берём первый объект.
+    // 
+    /// <summary>
+    /// Корневой объект ответа или null. Если корень массив, берет первый элемент
+    /// </summary>
     private static JsonElement? ResponseObject(JsonElement root)
     {
         if (root.ValueKind == JsonValueKind.Object)
@@ -94,13 +102,18 @@ public class SearchApiClient(
 
         return null;
     }
-
+    /// <summary>
+    /// проверяет, стоит ли флаг в ответе searchApi
+    /// </summary>
     private static bool Flag(JsonElement root, string name)
     {
         if (ResponseObject(root) is not { } obj) return false;
         return obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
     }
 
+    /// <summary>
+    /// достаёт текст ответа searchApi
+    /// </summary>
     private static string? ContentOf(JsonElement root)
     {
         if (ResponseObject(root) is not { } obj) return null;
@@ -112,7 +125,9 @@ public class SearchApiClient(
                 : null;
     }
 
-    // Первый использованный источник, если такого нет, то первый вообще
+    /// <summary>
+    /// первый использованный источник в ответе
+    /// </summary>
     private static string? FirstUsedSource(JsonElement root)
     {
         if (ResponseObject(root) is not { } obj) return null;
@@ -137,7 +152,10 @@ public class SearchApiClient(
         return fallback;
     }
 
-    // Лимит 1 запрос в секунду через семафор
+    /// <summary>
+    /// лимит 1 запрос в секунду через семафор
+    /// </summary>
+
     private static async Task WaitTurnAsync(CancellationToken ct)
     {
         await Gate.WaitAsync(ct);

@@ -3,7 +3,9 @@ using System.Text.RegularExpressions;
 
 namespace PillSync.Ai;
 
-// Текст должен относиться к указанной форме выпуска.
+/// <summary>
+/// проверяет, что текст относится к указанной форме
+/// </summary>
 internal static class FormCheck
 {
     private static readonly Dictionary<ReleaseFormKind, Regex> OwnWords = new()

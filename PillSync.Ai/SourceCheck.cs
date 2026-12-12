@@ -19,6 +19,9 @@ internal static class SourceCheck
         return null;
     }
 
+    /// <summary>
+    /// цитата дословно встречается в тексте
+    /// </summary>
     public static bool IsVerbatim(string? evidence, string sourceText)
     {
         var e = evidence?.Trim() ?? "";
