@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PillSync.DTO;
@@ -11,10 +12,16 @@ namespace PillSync.Api.Controllers;
 public class MedicationsController : ControllerBase
 {
     private readonly IMedicationService _medicationService;
+    private readonly IValidator<MedicationCreateDto> _createValidator;
+    private readonly IValidator<MedicationUpdateDto> _updateValidator;
 
-    public MedicationsController(IMedicationService medicationService)
+    public MedicationsController(IMedicationService medicationService, 
+        IValidator<MedicationCreateDto> createValidator,
+        IValidator<MedicationUpdateDto> updateValidator)
     {
         _medicationService = medicationService;
+        _createValidator = createValidator;
+        _updateValidator = updateValidator;
     }
 
     private string? GetCurrentUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -34,6 +41,12 @@ public class MedicationsController : ControllerBase
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        
+        var validationResult = await _createValidator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
+        {
+            return BadRequest(validationResult.Errors);
+        }
 
         try
         {
@@ -49,8 +62,15 @@ public class MedicationsController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, [FromBody] MedicationUpdateDto dto)
     {
+        
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
+        
+        var validationResult = await _updateValidator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
+        {
+            return BadRequest(validationResult.Errors);
+        }
 
         try
         {

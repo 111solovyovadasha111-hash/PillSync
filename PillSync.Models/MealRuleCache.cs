@@ -1,13 +1,31 @@
 namespace PillSync.Models;
 
+/// <summary>
+/// Кэш правил приема препарата относительно еды.
+/// </summary>
 public class MealRuleCache
 {
-    public string ActiveIngredient { get; set; } = string.Empty; // ������ �������, �������� "���������"
-    public string ReleaseForm { get; set; } = "Unknown";      // "Tablet", "Injection" � �. �.
-    public string Relation { get; set; } = string.Empty;         // WithMeal | BeforeMeal | AfterMeal | Fasting | Independent | BeforeOrAfterMeal
-    public int OffsetMinutes { get; set; }                       // 0..240
+    /// <summary>Действующее вещество препарата.</summary>
+    public string ActiveIngredient { get; set; } = string.Empty;
+
+    /// <summary>Форма выпуска ("Tablet", "Injection" и т.д.).</summary>
+    public string ReleaseForm { get; set; } = "Unknown";
+
+    /// <summary>Отношение к еде (WithMeal, BeforeMeal и т.д.).</summary>
+    public string Relation { get; set; } = string.Empty;
+
+    /// <summary>Смещение в минутах (0..240).</summary>
+    public int OffsetMinutes { get; set; }
+
+    /// <summary>Ссылка на источник.</summary>
     public string? SourceUrl { get; set; }
+
+    /// <summary>Версия парсера.</summary>
     public string ParserVersion { get; set; } = string.Empty;
-    public DateTime CheckedAt { get; set; }                      // UTC
-    public DateTime ExpiresAt { get; set; }                      // UTC
+
+    /// <summary>Дата проверки (UTC).</summary>
+    public DateTime CheckedAt { get; set; }
+
+    /// <summary>Дата истечения срока действия кэша (UTC).</summary>
+    public DateTime ExpiresAt { get; set; }
 }

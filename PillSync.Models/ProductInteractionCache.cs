@@ -1,12 +1,28 @@
 ﻿namespace PillSync.Models;
 
+/// <summary>
+/// Кэш результатов проверки взаимодействия препарата с продуктом.
+/// </summary>
 public class ProductInteractionCache
 {
-    public string ProductKey { get; set; } = string.Empty;   // "ингр|форма|продукт", в нижнем регистре
-    public string Verdict { get; set; } = string.Empty;      // Forbidden | Limited | Allowed
-    public string? Evidence { get; set; }                    // цитата из инструкции
+    /// <summary>Ключ продукта (ингредиент|форма|продукт).</summary>
+    public string ProductKey { get; set; } = string.Empty;
+
+    /// <summary>Вердикт (Forbidden, Limited, Allowed).</summary>
+    public string Verdict { get; set; } = string.Empty;
+
+    /// <summary>Цитата из инструкции.</summary>
+    public string? Evidence { get; set; }
+
+    /// <summary>Ссылка на источник.</summary>
     public string? SourceUrl { get; set; }
+
+    /// <summary>Версия парсера.</summary>
     public string ParserVersion { get; set; } = string.Empty;
-    public DateTime CheckedAt { get; set; }                  // UTC
-    public DateTime ExpiresAt { get; set; }                  // UTC
+
+    /// <summary>Дата проверки (UTC).</summary>
+    public DateTime CheckedAt { get; set; }
+
+    /// <summary>Дата истечения срока действия кэша (UTC).</summary>
+    public DateTime ExpiresAt { get; set; }
 }

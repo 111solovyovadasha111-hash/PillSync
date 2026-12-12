@@ -1,16 +1,16 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace PillSync.DTO;
 
+/// <summary>
+/// DTO РґР»СЏ СЂРµРіРёСЃС‚СЂР°С†РёРё РЅРѕРІРѕРіРѕ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ.
+/// </summary>
 public class RegisterDto
 {
-    [Required, EmailAddress, MaxLength(256)]
+    /// <summary>Email РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ.</summary>
     public string Email { get; set; } = string.Empty;
 
-    [Required]
+    /// <summary>РџР°СЂРѕР»СЊ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ.</summary>
     public string Password { get; set; } = string.Empty;
 
-    [Required]
-    [RegularExpression(@"^\d{5}$", ErrorMessage = "На указанную почту отправлен пятизначный код, введите его.")]
+    /// <summary>5-Р·РЅР°С‡РЅС‹Р№ РєРѕРґ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ РёР· РїРёСЃСЊРјР°.</summary>
     public string Code { get; set; } = string.Empty;
 }

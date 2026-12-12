@@ -1,3 +1,5 @@
+using FluentValidation;
+using PillSync.Api.Validators;
 using PillSync.Api.Services;
 using PillSync.Data.Repositories;
 using PillSync.Data.Repositories.Cache;
@@ -32,7 +34,9 @@ public static class AppServicesExtensions
 
         services.Configure<SmtpOptions>(config.GetSection("Smtp"));
         services.AddTransient<IEmailSender, SmtpEmailSender>();
-
+        
+        services.AddValidatorsFromAssemblyContaining<MedicationCreateDtoValidator>();
+        
         return services;
     }
 }
