@@ -3,7 +3,7 @@
 public class YandexAiOptions
 {
     public const string SectionName = "YandexAi";
-    public bool UseSearch { get; set; } = false; // MockYandexAiClient при false
+    public bool UseGroundedInteractions { get; set; } = false; // MockYandexAiClient при false
     public string ApiKey { get; set; } = ""; // из секретов
     public string FolderId { get; set; } = "";
 
