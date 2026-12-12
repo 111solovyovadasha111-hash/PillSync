@@ -11,6 +11,7 @@ public class PairInteractionChecker(
         MedicationInput a, MedicationInput b, CancellationToken ct = default)
     {
         var key = PairKey(a, b);
+
         try
         {
             var cached = await cache.GetAsync(key, CacheVersions.Pair, ct);
@@ -71,7 +72,9 @@ public class PairInteractionChecker(
 
         return new PairEvidence(verdict, summary, answer.Source);
     }
-
+    /// <summary>
+    /// вопрос для SearchApi
+    /// </summary>
     private static string Question(MedicationInput a, MedicationInput b)
     {
         var nameA = ReleaseFormText.Ingredient(a);
@@ -83,10 +86,13 @@ public class PairInteractionChecker(
             $"Есть ли клинически значимое взаимодействие между препаратом {nameA} (форма выпуска: {formA}) " +
             $"и препаратом {nameB} (форма выпуска: {formB})? " +
             "Оцени именно указанные формы. Не переноси ограничения для других форм или способов введения. " +
-            "Начни ответ со слова "Да" или "Нет", затем кратко опиши риск. " +
+            "Начни ответ со слова «Да» или «Нет», затем кратко опиши риск. " +
             "Укажи, противопоказано сочетание или требует осторожности. " +
             "Если для этих форм данных недостаточно, так и напиши.";
     }
+    /// <summary>
+    /// ключ-пара для кэша: ингр1|форма1|ингр2|форма2,
+    /// </summary>
     private static string PairKey(MedicationInput a, MedicationInput b)
     {
         var first = $"{ReleaseFormText.Ingredient(a).ToLowerInvariant()}|{ReleaseFormText.Form(a)}";

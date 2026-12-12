@@ -59,6 +59,9 @@ public static class SearchAnswerParser
         return (PairVerdict.Unclear, summary);
     }
 
+    /// <summary>
+    /// первое предложение для вердикта
+    /// </summary>
     private static string FirstSentence(string plain)
     {
         var s = plain.Trim();
@@ -66,6 +69,9 @@ public static class SearchAnswerParser
         return (end < 0 ? s : s[..end]).Trim();
     }
 
+    /// <summary>
+    /// итоговый текст для пользователя
+    /// </summary>
     private static string Summarize(string plain)
     {
         var s = Disclaimer.Replace(plain, "");
