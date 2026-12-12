@@ -1,18 +1,26 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using PillSync.Api.Ai;
-using PillSync.Api.Data;
-using PillSync.Api.Models;
+using PillSync.Ai;
+using PillSync.Models;
+using PillSync.Api.Services;
+using System.Net.Http.Headers;
 using System.Text;
+using PillSync.Data;
+using PillSync.Data.Repositories;
+using PillSync.Data.Repositories.Cache;
+using PillSync.Api.Filters;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
 // 1. Контроллеры
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
 // 2. Identity
 builder.Services.AddIdentityCore<AppUser>(options =>
@@ -22,13 +30,14 @@ builder.Services.AddIdentityCore<AppUser>(options =>
         options.Password.RequireUppercase = false;
         options.Password.RequireNonAlphanumeric = false;
         options.Password.RequiredLength = 6;
+
+        options.User.RequireUniqueEmail = true;
     })
     .AddEntityFrameworkStores<AppDbContext>();
 
 builder.Services.AddEndpointsApiExplorer();
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // 3. Swagger
@@ -97,32 +106,79 @@ builder.Services.AddCors(options =>
 });
 
 // 7. Дашин код (AI)
-builder.Services.Configure<YandexAiOptions>(
-    builder.Configuration.GetSection(YandexAiOptions.SectionName));
+builder.Services.AddScoped<IOwnedMedicationLoader, OwnedMedicationLoader>();
+builder.Services.AddScoped<IMedicationIntakeService, MedicationIntakeService>();
 
-var ai = builder.Configuration.GetSection(YandexAiOptions.SectionName).Get<YandexAiOptions>() ?? new();
-
-if (ai.UseMock)
+builder.Services.AddControllers(options =>
 {
-    builder.Services.AddScoped<IYandexAiClient, MockYandexAiClient>();
-}
-else
-{
-    if (string.IsNullOrWhiteSpace(ai.ApiKey) || string.IsNullOrWhiteSpace(ai.FolderId))
-        throw new InvalidOperationException("YandexAi:ApiKey и YandexAi:FolderId обязательны при UseMock=false");
+    options.Filters.Add<AiUnavailableExceptionFilter>();
+});
+builder.Services.AddOptions<YandexAiOptions>()
+    .BindConfiguration(YandexAiOptions.SectionName)
+    .Validate(o => !o.UseSearch
+                   || (!string.IsNullOrWhiteSpace(o.ApiKey) && !string.IsNullOrWhiteSpace(o.FolderId)),
+        "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true")
+    .ValidateOnStart();
 
-    builder.Services.AddHttpClient<IYandexAiClient, YandexFoundationModelsClient>((sp, http) =>
-    {
-        var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
-        http.BaseAddress = new Uri(o.BaseUrl);
-        http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
-        http.DefaultRequestHeaders.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Api-Key", o.ApiKey);
-        http.DefaultRequestHeaders.Add("x-folder-id", o.FolderId);
-    });
-}
+// ---------- YandexGPT: только правило приёма относительно еды и вердикт по продукту ----------
+builder.Services.AddHttpClient<ILlmCompletion, YandexFoundationModelsClient>((sp, http) =>
+{
+    var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
+    http.BaseAddress = new Uri(o.BaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
+    http.DefaultRequestHeaders.Add("x-folder-id", o.FolderId);
+});
+
+// ---------- Search API: один транспорт для пар, еды и продуктов ----------
+builder.Services.AddHttpClient<ISearchApiClient, SearchApiClient>((sp, http) =>
+{
+    var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
+    http.BaseAddress = new Uri(o.SearchBaseUrl);
+    http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
+    http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
+});
+
+// ---------- Правила ----------
+builder.Services.AddScoped<IPairInteractionChecker, PairInteractionChecker>();
+builder.Services.AddScoped<IMealRelationResolver, SearchMealRelationResolver>();
+builder.Services.AddScoped<IProductCheckService, ProductCheckService>();
+
+// ---------- Выбор реализации IYandexAiClient ----------
+builder.Services.AddScoped<GroundedInteractionClient>();
+builder.Services.AddScoped<MockYandexAiClient>();
+builder.Services.AddScoped<IYandexAiClient>(sp =>
+    sp.GetRequiredService<IOptions<YandexAiOptions>>().Value.UseSearch
+        ? sp.GetRequiredService<GroundedInteractionClient>()
+        : sp.GetRequiredService<MockYandexAiClient>());
+
+builder.Services.AddScoped<IMedicationService, MedicationService>();
+builder.Services.AddScoped<IEventService, EventService>();
+builder.Services.AddScoped<IScheduleService, ScheduleService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
+
+builder.Services.AddScoped<
+    IPasswordHasher<RegistrationCode>,
+    PasswordHasher<RegistrationCode>>();
+
+//-------------Регистрация репоз---------------- Амалия
+builder.Services.AddScoped<IMedicationRepository, MedicationRepository>();
+builder.Services.AddScoped<IAnalysisRepository, AnalysisRepository>();
+builder.Services.AddScoped<ILabMeasurementRepository, LabMeasurementRepository>();
+builder.Services.AddScoped<IDoseEventRepository, DoseEventRepository>();
+builder.Services.AddScoped<IRegistrationCodeRepository, RegistrationCodeRepository>();
+builder.Services.AddScoped<IMealRuleCache, MealRuleCacheRepository>();
+builder.Services.AddScoped<IPairInteractionCache, PairInteractionCacheRepository>();
+builder.Services.AddScoped<IProductInteractionCache, ProductInteractionCacheRepository>();
+
+builder.Services.Configure<SmtpOptions>(
+    builder.Configuration.GetSection("Smtp"));
+
+builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
 var app = builder.Build();
+
+app.UseMiddleware<PillSync.Api.Middleware.ErrorHandlerMiddleware>();
 
 // Конвейер
 if (app.Environment.IsDevelopment())

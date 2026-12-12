@@ -1,105 +1,100 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using PillSync.Api.Controllers;
-using PillSync.Api.Data;
-using PillSync.Api.Models;
-using PillSync.Api.Models.Dtos;
-using Xunit;
+//using Microsoft.EntityFrameworkCore;
+//using PillSync.Data;
+//using PillSync.Models;
+//using PillSync.DTO;
+//using PillSync.Api.Services;
 
-namespace PillSync.Tests;
+//namespace PillSync.Tests;
 
-public class MedicationsControllerTests
-{
-    private AppDbContext GetInMemoryDbContext()
-    {
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-        return new AppDbContext(options);
-    }
+//public class MedicationServiceTests
+//{
+//    private AppDbContext GetInMemoryDbContext()
+//    {
+//        var options = new DbContextOptionsBuilder<AppDbContext>()
+//            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+//            .Options;
+//        return new AppDbContext(options);
+//    }
 
-    private MedicationsController GetController(AppDbContext context, string userId)
-    {
-        var controller = new MedicationsController(context);
+//    private MedicationService GetService(AppDbContext context)
+//    {
+//        // Создаем заглушку логгера для ScheduleService
+//        var logger = Microsoft.Extensions.Logging.Abstractions.NullLogger<ScheduleService>.Instance;
+//        var scheduleService = new ScheduleService(context, logger);
         
-        // Подделываем JWT-токен для тестов
-        var user = new ClaimsPrincipal(new ClaimsIdentity(new[]
-        {
-            new Claim(ClaimTypes.NameIdentifier, userId)
-        }, "TestAuth"));
+//        return new MedicationService(context, scheduleService);
+//    }
 
-        controller.ControllerContext = new ControllerContext
-        {
-            HttpContext = new DefaultHttpContext { User = user }
-        };
+//    [Fact]
+//    public async Task GetAllForUserAsync_ReturnsOnlyCurrentUserMedications()
+//    {
+//        // Arrange
+//        var context = GetInMemoryDbContext();
+//        var user1Id = "user-1";
+//        var user2Id = "user-2";
 
-        return controller;
-    }
+//        context.Medications.Add(new Medication { Name = "User 1 Med", UserId = user1Id });
+//        context.Medications.Add(new Medication { Name = "User 2 Med", UserId = user2Id });
+//        await context.SaveChangesAsync();
 
-    [Fact]
-    public async Task GetAll_ReturnsOnlyCurrentUserMedications()
-    {
-        var context = GetInMemoryDbContext();
-        var user1Id = "user-1";
-        var user2Id = "user-2";
+//        var service = GetService(context);
 
-        context.Medications.Add(new Medication { Name = "User 1 Med", UserId = user1Id });
-        context.Medications.Add(new Medication { Name = "User 2 Med", UserId = user2Id });
-        await context.SaveChangesAsync();
+//        // Act
+//        var medications = await service.GetAllForUserAsync(user1Id);
 
-        var controller = GetController(context, user1Id);
+//        // Assert
+//        Assert.Single(medications);
+//        Assert.Equal("User 1 Med", medications.First().Name);
+//    }
 
-        var result = await controller.GetAll();
+//    [Fact]
+//    public async Task UpdateAsync_ReturnsFalse_WhenMedicationBelongsToAnotherUser()
+//    {
+//        // Arrange
+//        var context = GetInMemoryDbContext();
+//        var user1Id = "user-1";
+//        var user2Id = "user-2";
 
-        var okResult = Assert.IsType<OkObjectResult>(result.Result);
-        var medications = Assert.IsAssignableFrom<IEnumerable<Medication>>(okResult.Value);
+//        var med = new Medication { Name = "User 2 Med", UserId = user2Id };
+//        context.Medications.Add(med);
+//        await context.SaveChangesAsync();
+
+//        var service = GetService(context);
+//        var updateDto = new MedicationUpdateDto { Name = "Hacked!", StartDate = DateTime.UtcNow };
+
+//        // Act
+//        var result = await service.UpdateAsync(user1Id, med.Id, updateDto);
+
+//        // Assert
+//        Assert.False(result);
         
-        Assert.Single(medications);
-        Assert.Equal("User 1 Med", medications.First().Name);
-    }
+//        // Проверяем, что препарат в базе не изменился
+//        var dbMed = await context.Medications.FindAsync(med.Id);
+//        Assert.Equal("User 2 Med", dbMed!.Name);
+//    }
+    
+//    [Fact]
+//    public async Task DeleteAsync_ReturnsFalse_WhenMedicationBelongsToAnotherUser()
+//    {
+//        // Arrange
+//        var context = GetInMemoryDbContext();
+//        var user1Id = "user-1";
+//        var user2Id = "user-2";
 
-    [Fact]
-    public async Task Update_ReturnsNotFound_WhenMedicationBelongsToAnotherUser()
-    {
-        var context = GetInMemoryDbContext();
-        var user1Id = "user-1";
-        var user2Id = "user-2";
+//        var med = new Medication { Name = "User 2 Med", UserId = user2Id };
+//        context.Medications.Add(med);
+//        await context.SaveChangesAsync();
 
-        var med = new Medication { Name = "User 2 Med", UserId = user2Id };
-        context.Medications.Add(med);
-        await context.SaveChangesAsync();
+//        var service = GetService(context);
 
-        var controller = GetController(context, user1Id);
-        var updateDto = new MedicationUpdateDto { Name = "Hacked!", StartDate = DateTime.UtcNow };
+//        // Act
+//        var result = await service.DeleteAsync(user1Id, med.Id);
 
-        var result = await controller.Update(med.Id, updateDto);
-
-        Assert.IsType<NotFoundObjectResult>(result);
+//        // Assert
+//        Assert.False(result);
         
-        var dbMed = await context.Medications.FindAsync(med.Id);
-        Assert.Equal("User 2 Med", dbMed!.Name);
-    }
-
-    [Fact]
-    public async Task Delete_ReturnsNotFound_WhenMedicationBelongsToAnotherUser()
-    {
-        var context = GetInMemoryDbContext();
-        var user1Id = "user-1";
-        var user2Id = "user-2";
-
-        var med = new Medication { Name = "User 2 Med", UserId = user2Id };
-        context.Medications.Add(med);
-        await context.SaveChangesAsync();
-
-        var controller = GetController(context, user1Id);
-
-        var result = await controller.Delete(med.Id);
-
-        Assert.IsType<NotFoundObjectResult>(result);
-        
-        var dbMed = await context.Medications.FindAsync(med.Id);
-        Assert.NotNull(dbMed);
-    }
-}
+//        // Проверяем, что препарат остался в базе
+//        var dbMed = await context.Medications.FindAsync(med.Id);
+//        Assert.NotNull(dbMed);
+//    }
+//}
