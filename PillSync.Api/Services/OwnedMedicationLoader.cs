@@ -23,7 +23,7 @@ public sealed class OwnedMedicationLoader(AppDbContext db) : IOwnedMedicationLoa
             .AsNoTracking()
             .ToListAsync(ct);
 
-        // чужой и несуществующий id неотличимы: оба дают NotFound
+        // чужой и несуществующий id дают NotFound
         return meds.Count != distinct.Count
             ? MedicationLoadResult.Fail(MedicationLoadError.NotFound)
             : MedicationLoadResult.Ok(meds);

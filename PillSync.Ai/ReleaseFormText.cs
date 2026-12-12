@@ -2,7 +2,7 @@
 
 namespace PillSync.Ai;
 
-internal static class ReleaseFormText
+ public static class ReleaseFormText
 {
     public static string Description(ReleaseFormKind form) => form switch
     {
