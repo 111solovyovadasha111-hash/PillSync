@@ -51,7 +51,7 @@ public static class TextMatch
         var t = s.Replace("**", "")
                  .Replace("\u00AD", "") 
                  .Replace('\u00A0', ' ') 
-                 .Replace('«', '"').Replace('»', '"')
+                 .Replace('"', '"').Replace('"', '"')
                  .Replace('“', '"').Replace('”', '"').Replace('„', '"')
                  .Replace('’', '\'').Replace('‘', '\'');
 

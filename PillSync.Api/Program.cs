@@ -108,50 +108,70 @@ builder.Services.AddCors(options =>
 
 // 7. Дашин код (AI)
 builder.Services.AddScoped<IOwnedMedicationLoader, OwnedMedicationLoader>();
+// ---------- AI: сервисы приложения ----------
+builder.Services.AddScoped<IOwnedMedicationLoader, OwnedMedicationLoader>();
 builder.Services.AddScoped<IMedicationIntakeService, MedicationIntakeService>();
 
+// Единственный вызов AddControllers в проекте
 builder.Services.AddControllers(options =>
 {
-    options.Filters.Add<AiUnavailableExceptionFilter>();
+    options.Filters.Add<AiUnavailableExceptionFilter>();   // страховка от необработанных исключений
 });
+
+// ---------- AI: настройки ----------
+// Проверяются всегда: поиск и YandexGPT используются независимо от UseGroundedInteractions
 builder.Services.AddOptions<YandexAiOptions>()
     .BindConfiguration(YandexAiOptions.SectionName)
-    .Validate(o => !o.UseSearch
-                   || (!string.IsNullOrWhiteSpace(o.ApiKey) && !string.IsNullOrWhiteSpace(o.FolderId)),
-        "YandexAi:ApiKey и YandexAi:FolderId обязательны при UseSearch=true")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey),
+        "YandexAi:ApiKey обязателен (user-secrets).")
+    .Validate(o => !string.IsNullOrWhiteSpace(o.FolderId),
+        "YandexAi:FolderId обязателен (user-secrets).")
+    .Validate(o => Uri.TryCreate(o.BaseUrl, UriKind.Absolute, out _),
+        "YandexAi:BaseUrl должен быть абсолютным адресом.")
+    .Validate(o => Uri.TryCreate(o.SearchBaseUrl, UriKind.Absolute, out _),
+        "YandexAi:SearchBaseUrl должен быть абсолютным адресом.")
+    .Validate(o => o.TimeoutSeconds is > 0 and <= 120,
+        "YandexAi:TimeoutSeconds должен быть от 1 до 120.")
     .ValidateOnStart();
 
-// ---------- YandexGPT: только правило приёма относительно еды и вердикт по продукту ----------
+// ---------- AI: кэши (репозитории пишет ответственный за БД) ----------
+builder.Services.AddScoped<IPairInteractionCache, PairInteractionCacheRepository>();
+builder.Services.AddScoped<IMealRuleCache, MealRuleCacheRepository>();
+builder.Services.AddScoped<IProductInteractionCache, ProductInteractionCacheRepository>();
+
+// ---------- YandexGPT: правило приёма относительно еды и вердикт по продукту ----------
 builder.Services.AddHttpClient<ILlmCompletion, YandexFoundationModelsClient>((sp, http) =>
 {
     var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
-    http.BaseAddress = new Uri(o.BaseUrl);
+    http.BaseAddress = new Uri(o.BaseUrl.TrimEnd('/') + "/");
     http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
     http.DefaultRequestHeaders.Add("x-folder-id", o.FolderId);
 });
 
-// ---------- Search API: один транспорт для пар, еды и продуктов ----------
+// ---------- Search API: пары, еда и продукты ----------
 builder.Services.AddHttpClient<ISearchApiClient, SearchApiClient>((sp, http) =>
 {
     var o = sp.GetRequiredService<IOptions<YandexAiOptions>>().Value;
-    http.BaseAddress = new Uri(o.SearchBaseUrl);
+    http.BaseAddress = new Uri(o.SearchBaseUrl.TrimEnd('/') + "/");
     http.Timeout = TimeSpan.FromSeconds(o.TimeoutSeconds);
     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Api-Key", o.ApiKey);
 });
 
-// ---------- Правила ----------
+// ---------- AI: правила ----------
 builder.Services.AddScoped<IPairInteractionChecker, PairInteractionChecker>();
 builder.Services.AddScoped<IMealRelationResolver, SearchMealRelationResolver>();
 builder.Services.AddScoped<IProductCheckService, ProductCheckService>();
 
-// ---------- Выбор реализации IYandexAiClient ----------
-builder.Services.AddScoped<GroundedInteractionClient>();
-builder.Services.AddScoped<MockYandexAiClient>();
-builder.Services.AddScoped<IYandexAiClient>(sp =>
-    sp.GetRequiredService<IOptions<YandexAiOptions>>().Value.UseSearch
-        ? sp.GetRequiredService<GroundedInteractionClient>()
-        : sp.GetRequiredService<MockYandexAiClient>());
+// ---------- AI: реализация IYandexAiClient для взаимодействий ----------
+// UseGroundedInteractions = false: MockInteractionChecker, поиск по взаимодействиям не выполняется
+// (пары, еда и продукты всё равно ходят в поиск через свои эндпоинты)
+builder.Services.AddScoped<GroundedInteractionChecker>();
+builder.Services.AddScoped<MockInteractionChecker>();
+builder.Services.AddScoped<IInteractionChecker>(sp =>
+    sp.GetRequiredService<IOptions<YandexAiOptions>>().Value.UseGroundedInteractions
+        ? sp.GetRequiredService<GroundedInteractionChecker>()
+        : sp.GetRequiredService<MockInteractionChecker>());
 
 builder.Services.AddScoped<IMedicationService, MedicationService>();
 builder.Services.AddScoped<IEventService, EventService>();

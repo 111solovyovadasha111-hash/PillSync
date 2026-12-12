@@ -4,7 +4,7 @@ using PillSync.Models;
 
 namespace PillSync.Api.Services;
 
-public sealed class MedicationIntakeService(
+public class MedicationIntakeService(
     IMealRelationResolver meals,
     ILogger<MedicationIntakeService> log) : IMedicationIntakeService
 {

@@ -2,7 +2,7 @@
 
 namespace PillSync.Api.Services;
 
-public sealed record MedicationLoadResult(IReadOnlyList<Medication>? Medications, MedicationLoadError Error)
+public record MedicationLoadResult(IReadOnlyList<Medication>? Medications, MedicationLoadError Error)
 {
     public bool IsSuccess => Error == MedicationLoadError.None;
 

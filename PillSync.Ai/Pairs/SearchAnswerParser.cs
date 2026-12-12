@@ -4,7 +4,9 @@ using System.Text.RegularExpressions;
 namespace PillSync.Ai;
 
 
-// перевод SearchAPI в вердикт о взаимодействии препаратов
+/// <summary>
+/// перевод SearchAPI в вердикт о взаимодействии препаратов
+/// </summary>
 public static class SearchAnswerParser
 {
     private static readonly Regex Bold = new(@"\*\*(.+?)\*\*", RegexOptions.Singleline);
@@ -18,20 +20,24 @@ public static class SearchAnswerParser
      ["нет однозначного", "не удалось", "ничего не нашлось", "нет данных", "нет информации", "недостаточно"];
     private static readonly string[] Serious =
         ["серотонинов", "рабдомиолиз", "кровотеч", "блокад", "qt", "угнетение дыхания",
-         "коллапс", "судорог", "летальн", "угрожающ", "осторожн", "контроль", "противопок"];
-    // «противопоказан» в любом месте ответа важнее «Да»; «не противопоказано» не считается
+         "коллапс", "судорог", "летальн", "угрожающ", "осторожн", "контроль", "нельзя", "нежелательн", "не рекомендуется"];
+
+    /// <summary>
+    /// "противопоказан" самое сильное условие ("не противопоказано" не считается)
+    /// </summary>
     private static readonly Regex ContraindicatedRx = new(
-        @"(?<!не\s)противопоказан", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    @"(?<!\bне\s)(?<!\bнет\s)\bпротивопоказан(?!и)\p{L}*",
+    RegexOptions.IgnoreCase | RegexOptions.Compiled);
     public static (PairVerdict Verdict, string Summary) Classify(string? raw)
     {
         var text = Citations.Replace(raw ?? "", "");
         var bold = Bold.Matches(text).Select(m => m.Groups[1].Value.Trim().ToLowerInvariant());
-        var plain = text.Replace("**", "");
+        var plain = Disclaimer.Replace(text.Replace("**", ""), "").Trim();
         var summary = Summarize(plain);
 
         var headlines = bold.Append(FirstSentence(plain).ToLowerInvariant()).ToList();
 
-        // противопоказание в полном тексте. Стоит раньше «нет однозначного»:
+        // противопоказание
         if (ContraindicatedRx.IsMatch(plain))
             return (PairVerdict.Contraindicated, summary);
 
@@ -53,6 +59,9 @@ public static class SearchAnswerParser
         return (PairVerdict.Unclear, summary);
     }
 
+    /// <summary>
+    /// первое предложение для вердикта
+    /// </summary>
     private static string FirstSentence(string plain)
     {
         var s = plain.Trim();
@@ -60,6 +69,9 @@ public static class SearchAnswerParser
         return (end < 0 ? s : s[..end]).Trim();
     }
 
+    /// <summary>
+    /// итоговый текст для пользователя
+    /// </summary>
     private static string Summarize(string plain)
     {
         var s = Disclaimer.Replace(plain, "");

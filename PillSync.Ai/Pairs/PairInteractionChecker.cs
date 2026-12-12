@@ -3,7 +3,7 @@ using PillSync.DTO;
 
 namespace PillSync.Ai;
 
-public sealed class PairInteractionChecker(
+public class PairInteractionChecker(
     ISearchApiClient search,
     IPairInteractionCache cache,
     ILogger<PairInteractionChecker> log) : IPairInteractionChecker
@@ -12,6 +12,7 @@ public sealed class PairInteractionChecker(
         MedicationInput a, MedicationInput b, CancellationToken ct = default)
     {
         var key = PairKey(a, b);
+
         try
         {
             var cached = await cache.GetAsync(key, CacheVersions.Pair, ct);
@@ -24,7 +25,6 @@ public sealed class PairInteractionChecker(
 
         var result = await AskPairAsync(a, b, ct);
 
-        // Unclear не кэшируем
         if (result.Verdict != PairVerdict.Unclear)
         {
             var days = result.Verdict is PairVerdict.Contraindicated or PairVerdict.Caution ? 30 : 7;
@@ -49,22 +49,33 @@ public sealed class PairInteractionChecker(
         }
         catch (AiUnavailableException)
         {
+            log.LogInformation("[Pair] Unclear: search-unavailable");
             return new PairEvidence(PairVerdict.Unclear, "Сервис поиска не ответил.", null);
         }
 
         if (answer.Content is null)
+        {
+            log.LogInformation("[Pair] Unclear: no-content");
             return new PairEvidence(PairVerdict.Unclear, "Пустой ответ сервиса.", null);
-
+        }
         var ingA = ReleaseFormText.Ingredient(a);
         var ingB = ReleaseFormText.Ingredient(b);
         if (!TextMatch.IdentityConfirmed(answer.Content, answer.Source, ingA) ||
             !TextMatch.IdentityConfirmed(answer.Content, answer.Source, ingB))
+        {
+            log.LogInformation("[Pair] Unclear: identity");
             return new PairEvidence(PairVerdict.Unclear, "Источник не подтверждает оба препарата.", null);
+        }
 
         var (verdict, summary) = SearchAnswerParser.Classify(answer.Content);
+        if (verdict == PairVerdict.Unclear)
+            log.LogInformation("[Pair] Unclear: unsure");
+
         return new PairEvidence(verdict, summary, answer.Source);
     }
-
+    /// <summary>
+    /// вопрос для SearchApi
+    /// </summary>
     private static string Question(MedicationInput a, MedicationInput b)
     {
         var nameA = ReleaseFormText.Ingredient(a);
@@ -80,6 +91,9 @@ public sealed class PairInteractionChecker(
             "Укажи, противопоказано сочетание или требует осторожности. " +
             "Если для этих форм данных недостаточно, так и напиши.";
     }
+    /// <summary>
+    /// ключ-пара для кэша: ингр1|форма1|ингр2|форма2,
+    /// </summary>
     private static string PairKey(MedicationInput a, MedicationInput b)
     {
         var first = $"{ReleaseFormText.Ingredient(a).ToLowerInvariant()}|{ReleaseFormText.Form(a)}";

@@ -4,7 +4,7 @@ using PillSync.Ai;
 
 namespace PillSync.Api.Filters;
 
-public sealed class AiUnavailableExceptionFilter(ILogger<AiUnavailableExceptionFilter> log)
+public class AiUnavailableExceptionFilter(ILogger<AiUnavailableExceptionFilter> log)
     : IExceptionFilter
 {
     public void OnException(ExceptionContext context)

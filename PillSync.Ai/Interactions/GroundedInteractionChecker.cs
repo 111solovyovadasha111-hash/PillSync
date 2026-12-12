@@ -4,9 +4,9 @@ using PillSync.DTO;
 
 namespace PillSync.Ai;
 
-public sealed class GroundedInteractionClient(
+public class GroundedInteractionChecker(
     IPairInteractionChecker interactionChecker,
-    ILogger<GroundedInteractionClient> log) : IYandexAiClient
+    ILogger<GroundedInteractionChecker> log) : IInteractionChecker
 {
     public async Task<InteractionsResponse> CheckInteractionsAsync(
         InteractionCheckRequest request, CancellationToken ct = default)
@@ -47,7 +47,13 @@ public sealed class GroundedInteractionClient(
                 }
             }
 
+        var pairCount = meds.Count * (meds.Count - 1) / 2;
+        var unclearCount = unresolved.Count;
         var status = unresolved.Count > 0 ? CheckStatus.InsufficientData : CheckStatus.Completed;
+
+        log.LogInformation("[Interactions] Status: {Status}, pairs: {Pairs}, unclear: {Unclear}",
+        status, pairCount, unclearCount);
+
         var message = status == CheckStatus.InsufficientData
             ? "Недостаточно данных для оценки совместимости. Проконсультируйтесь с врачом или фармацевтом."
             : null;

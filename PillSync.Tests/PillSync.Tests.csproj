@@ -24,4 +24,8 @@
     <ProjectReference Include="..\PillSync.Models\PillSync.Models.csproj" />
   </ItemGroup>
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="PillSync.Tests" />
+	</ItemGroup>
+
 </Project>

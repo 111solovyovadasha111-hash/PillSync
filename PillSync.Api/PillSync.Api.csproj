@@ -3,8 +3,8 @@
         <TargetFramework>net9.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-      <UserSecretsId>9776c4f4-0698-4805-9752-7861472cf9a5</UserSecretsId>
-  </PropertyGroup>
+        <UserSecretsId>04f8d5e0-543d-45a1-9eeb-e198685cbd4d</UserSecretsId>
+    </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.0" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="9.0.0">
