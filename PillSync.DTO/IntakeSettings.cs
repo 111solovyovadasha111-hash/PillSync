@@ -1,6 +1,6 @@
-﻿using PillSync.Models;
+using PillSync.Models;
 
-namespace PillSync.Api.Services;
+namespace PillSync.DTO;
 public record IntakeSettings( // как принимается препарат относительно еды
     FrequencyKind Frequency,
     int Interval, // X для «каждые X дней/недель/месяцев», иначе 1

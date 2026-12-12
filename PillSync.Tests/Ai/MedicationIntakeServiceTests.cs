@@ -5,6 +5,7 @@ using NUnit.Framework;
 using PillSync.Ai;
 using PillSync.Api.Services;
 using PillSync.Models;
+using PillSync.DTO;
 
 namespace PillSync.Tests.Api.Services;
 

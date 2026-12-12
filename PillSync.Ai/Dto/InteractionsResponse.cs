@@ -1,4 +1,6 @@
-﻿namespace PillSync.Ai;
+﻿using PillSync.DTO;
+
+namespace PillSync.Ai.Dto;
 
 public record InteractionsResponse(
     CheckStatus Status,

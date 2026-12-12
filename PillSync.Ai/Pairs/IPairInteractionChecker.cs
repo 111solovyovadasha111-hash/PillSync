@@ -1,4 +1,4 @@
-﻿
+﻿using PillSync.DTO;
 
 namespace PillSync.Ai;
 public interface IPairInteractionChecker

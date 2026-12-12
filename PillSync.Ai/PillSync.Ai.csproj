@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PillSync.Models\PillSync.Models.csproj" />
+    <ProjectReference Include="..\PillSync.DTO\PillSync.DTO.csproj" />
   </ItemGroup>
 
 </Project>

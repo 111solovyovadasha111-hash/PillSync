@@ -1,11 +1,10 @@
-﻿
+﻿using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using PillSync.Models;
-using System.Text.Json;
-using System.Text.RegularExpressions;
+using PillSync.DTO;
 
-
-namespace PillSync.Ai;
+namespace PillSync.Ai.Products;
 
 
 public class ProductCheckService(

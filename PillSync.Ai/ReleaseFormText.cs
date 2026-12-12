@@ -1,4 +1,5 @@
 ﻿using PillSync.Models;
+using PillSync.DTO;
 
 namespace PillSync.Ai;
 

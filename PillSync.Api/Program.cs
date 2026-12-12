@@ -9,6 +9,7 @@ using PillSync.Models;
 using PillSync.Api.Services;
 using System.Net.Http.Headers;
 using System.Text;
+using PillSync.Ai.Products;
 using PillSync.Data;
 using PillSync.Data.Repositories;
 using PillSync.Data.Repositories.Cache;

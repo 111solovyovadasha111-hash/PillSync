@@ -1,4 +1,7 @@
-﻿namespace PillSync.Ai;
+﻿using PillSync.Ai.Dto;
+using PillSync.DTO;
+
+namespace PillSync.Ai;
 
 
 public class MockYandexAiClient : IYandexAiClient

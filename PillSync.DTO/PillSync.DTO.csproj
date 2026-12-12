@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\PillSync.Ai\PillSync.Ai.csproj" />
     <ProjectReference Include="..\PillSync.Models\PillSync.Models.csproj" />
   </ItemGroup>
 

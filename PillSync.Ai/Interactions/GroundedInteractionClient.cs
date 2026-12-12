@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
-using PillSync.Models;
+using PillSync.Ai.Dto;
+using PillSync.DTO;
 
 namespace PillSync.Ai;
 

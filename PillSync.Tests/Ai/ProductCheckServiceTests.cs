@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NUnit.Framework;
 using PillSync.Ai;
+using PillSync.Ai.Products;
 using PillSync.Models;
 
 namespace PillSync.Tests.Ai;

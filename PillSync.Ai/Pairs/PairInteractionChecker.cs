@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using PillSync.DTO;
 
 namespace PillSync.Ai;
 

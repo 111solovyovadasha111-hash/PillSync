@@ -1,4 +1,6 @@
-﻿namespace PillSync.Ai;
+﻿using PillSync.DTO;
+
+namespace PillSync.Ai.Products;
 
 public interface IProductCheckService
 {
