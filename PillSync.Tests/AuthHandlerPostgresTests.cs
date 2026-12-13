@@ -64,12 +64,9 @@ public sealed class AuthHandlerPostgresTests
             IPasswordHasher<RegistrationCode>,
             PasswordHasher<RegistrationCode>>();
 
-        // Для этих тестов JWT-конфигурация не нужна,
-        // но IConfiguration требуется конструктору AuthHandler.
         services.AddSingleton<IConfiguration>(
             new ConfigurationBuilder().Build());
 
-        // Fake сохраняет код в памяти и не отправляет настоящее письмо.
         services.AddScoped<FakeEmailSender>();
         services.AddScoped<IEmailSender>(provider =>
             provider.GetRequiredService<FakeEmailSender>());
@@ -85,16 +82,12 @@ public sealed class AuthHandlerPostgresTests
 
         Assert.That(await db.Database.CanConnectAsync(), Is.True);
 
-        // Миграции применяются к временному PostgreSQL-контейнеру.
         await db.Database.MigrateAsync();
 
-        // Проверяем, что после миграций не осталось ожидающих.
         Assert.That(
             await db.Database.GetPendingMigrationsAsync(),
             Is.Empty);
 
-        // Проверяем, что основные таблицы действительно доступны.
-        // Эти проверки заменяют отдельный DatabaseMigrationTests.cs.
         _ = await db.Users.CountAsync();
         _ = await db.Medications.CountAsync();
         _ = await db.RegistrationCodeChallenges.CountAsync();
@@ -141,7 +134,6 @@ public sealed class AuthHandlerPostgresTests
             .SingleAsync(x =>
                 x.NormalizedEmail == email.ToUpperInvariant());
 
-        // В базе хранится хеш, а не код из письма.
         Assert.That(
             challenge.CodeHash,
             Is.Not.EqualTo(sender.Messages[0].Code));
