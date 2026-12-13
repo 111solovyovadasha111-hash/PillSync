@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PillSync.Api.Services;
+using PillSync.Api.Handlers;
 
 namespace PillSync.Api.Controllers;
 
@@ -9,56 +9,45 @@ namespace PillSync.Api.Controllers;
 [Authorize]
 public class EventsController : ControllerBase
 {
-    private readonly IEventService _eventService;
+    private readonly EventsHandler _handler;
 
-    public EventsController(IEventService eventService)
+    public EventsController(EventsHandler handler)
     {
-        _eventService = eventService;
+        _handler = handler;
     }
 
     private string? GetCurrentUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
-    // Получить события на конкретную дату (для календаря)
     [HttpGet]
     public async Task<IActionResult> GetEvents([FromQuery] DateTime? date)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
-        var targetDate = date ?? DateTime.UtcNow; // Если дата не передана, берем сегодня
-        var events = await _eventService.GetEventsForDateAsync(userId, targetDate);
+        var events = await _handler.GetEventsAsync(userId, date);
         return Ok(events);
     }
 
-    // Отметить прием (Принят / Пропущен)
     [HttpPatch("{eventId}/mark")]
     public async Task<IActionResult> MarkEvent(int eventId, [FromQuery] string status)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
-        try
-        {
-            var success = await _eventService.MarkEventAsync(userId, eventId, status);
-            if (!success) return NotFound(new { error = "Событие не найдено." });
-            
-            return Ok(new { message = "Статус обновлён" });
-        }
-        catch (ArgumentException ex)
-        {
-            // Правильная обработка ошибок: возвращаем 400 Bad Request
-            return BadRequest(new { error = ex.Message });
-        }
+        var (success, error) = await _handler.MarkEventAsync(userId, eventId, status);
+        
+        if (!success) return error == "Событие не найдено." ? NotFound(new { error }) : BadRequest(new { error });
+        
+        return Ok(new { message = "Статус обновлён" });
     }
-    
-    // Получить количество просроченных приемов (для бейджика)
+
     [HttpGet("overdue-count")]
     public async Task<IActionResult> GetOverdueCount()
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
-        var count = await _eventService.GetOverdueCountAsync(userId);
+        var count = await _handler.GetOverdueCountAsync(userId);
         return Ok(new { overdueCount = count });
     }
 }

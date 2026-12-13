@@ -1,8 +1,7 @@
-using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PillSync.Api.Handlers;
 using PillSync.DTO;
-using PillSync.Api.Services;
 
 namespace PillSync.Api.Controllers;
 
@@ -11,13 +10,11 @@ namespace PillSync.Api.Controllers;
 [Authorize]
 public class ProfileController : ControllerBase
 {
-    private readonly IProfileService _profileService;
-    private readonly IValidator<UserProfileDto> _validator;
+    private readonly ProfileHandler _handler;
 
-    public ProfileController(IProfileService profileService, IValidator<UserProfileDto> validator)
+    public ProfileController(ProfileHandler handler)
     {
-        _profileService = profileService;
-        _validator = validator;
+        _handler = handler;
     }
 
     private string? GetCurrentUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
@@ -28,7 +25,7 @@ public class ProfileController : ControllerBase
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
 
-        var profile = await _profileService.GetProfileAsync(userId);
+        var profile = await _handler.GetProfileAsync(userId);
         return Ok(profile);
     }
 
@@ -37,14 +34,10 @@ public class ProfileController : ControllerBase
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrWhiteSpace(userId)) return Unauthorized();
-        
-        var validationResult = await _validator.ValidateAsync(dto);
-        if (!validationResult.IsValid)
-        {
-            return BadRequest(validationResult.Errors);
-        }
 
-        var success = await _profileService.UpdateProfileAsync(userId, dto);
+        var (success, errors) = await _handler.UpdateProfileAsync(userId, dto);
+        
+        if (errors != null) return BadRequest(errors);
         if (!success) return NotFound(new { error = "Пользователь не найден." });
 
         return Ok(new { message = "Профиль обновлён" });

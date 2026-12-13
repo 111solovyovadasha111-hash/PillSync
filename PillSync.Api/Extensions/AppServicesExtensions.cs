@@ -1,4 +1,5 @@
 using FluentValidation;
+using PillSync.Api.Handlers;
 using PillSync.Api.Validators;
 using PillSync.Api.Services;
 using PillSync.Data.Repositories;
@@ -31,6 +32,11 @@ public static class AppServicesExtensions
         services.AddScoped<ILabMeasurementRepository, LabMeasurementRepository>();
         services.AddScoped<IDoseEventRepository, DoseEventRepository>();
         services.AddScoped<IRegistrationCodeRepository, RegistrationCodeRepository>();
+        
+        services.AddScoped<AuthHandler>();
+        services.AddScoped<MedicationsHandler>();
+        services.AddScoped<EventHandler>();
+        services.AddScoped<ProfileHandler>();
 
         services.Configure<SmtpOptions>(config.GetSection("Smtp"));
         services.AddTransient<IEmailSender, SmtpEmailSender>();
