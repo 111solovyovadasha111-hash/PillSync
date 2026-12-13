@@ -35,7 +35,7 @@ public static class AppServicesExtensions
         
         services.AddScoped<AuthHandler>();
         services.AddScoped<MedicationsHandler>();
-        services.AddScoped<EventHandler>();
+        //services.AddScoped<EventHandler>();
         services.AddScoped<ProfileHandler>();
 
         services.Configure<SmtpOptions>(config.GetSection("Smtp"));

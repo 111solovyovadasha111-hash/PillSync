@@ -11,6 +11,9 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Client", "PillSync.Client\PillSync.Client.csproj", "{7FD83CB5-9656-4046-8E29-A776F9C961CB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Tests", "PillSync.Tests\PillSync.Tests.csproj", "{2BD553F4-6340-4DB6-8E8D-EFD3D548A195}"
+	ProjectSection(ProjectDependencies) = postProject
+		{9353135F-D6A2-4148-8FB4-C8324C0CE72A} = {9353135F-D6A2-4148-8FB4-C8324C0CE72A}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PillSync.Ai", "PillSync.Ai\PillSync.Ai.csproj", "{088FA0CA-D7F9-4F4A-830E-87C9654D9C62}"
 	ProjectSection(ProjectDependencies) = postProject

@@ -27,6 +27,7 @@ public static class AuthExtensions
                 options.User.RequireUniqueEmail = true;
             })
             .AddEntityFrameworkStores<AppDbContext>();
+        services.AddScoped<IPasswordHasher<RegistrationCode>, PasswordHasher<RegistrationCode>>();
 
         return services;
     }
