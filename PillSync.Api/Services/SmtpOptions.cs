@@ -9,7 +9,15 @@ public class SmtpOptions
     public string FromEmail { get; set; } = string.Empty;
     public string FromName { get; set; } = "PillSync";
 
-    // false для SMTP с STARTTLS, обычно порт 587;
-    // true для SSL сразу при подключении, обычно порт 465.
+    // По умолчанию STARTTLS включён.
+    // У тестового Mailpit TLS не используется.
+    public bool UseStartTls { get; set; } = true;
+
+    // По умолчанию SMTP-аутентификация включена.
+    // Тестовый Mailpit принимает письма без неё.
+    public bool UseAuthentication { get; set; } = true;
+
+    // true: SSL/TLS устанавливается сразу при подключении, обычно порт 465.
+    // Если false и UseStartTls=true, используется STARTTLS, обычно порт 587.
     public bool UseSslOnConnect { get; set; }
 }
