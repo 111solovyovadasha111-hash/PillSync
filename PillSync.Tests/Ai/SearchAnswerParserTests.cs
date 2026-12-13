@@ -80,6 +80,6 @@ public class SearchAnswerParserTests
 
         var (_, summary) = SearchAnswerParser.Classify(raw);
 
-        summary.Length.Should().BeLessOrEqualTo(401);
+        summary.Length.Should().BeLessThanOrEqualTo(401);
     }
 }

@@ -5,6 +5,9 @@ using PillSync.DTO;
 
 namespace PillSync.Api.Controllers;
 
+/// <summary>
+/// Контроллер для управления препаратами пользователя.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
@@ -19,6 +22,9 @@ public class MedicationsController : ControllerBase
 
     private string? GetCurrentUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
+    /// <summary>
+    /// Возвращает список всех препаратов пользователя.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
@@ -29,6 +35,9 @@ public class MedicationsController : ControllerBase
         return Ok(meds);
     }
 
+    /// <summary>
+    /// Создает новый препарат для пользователя.
+    /// </summary>
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] MedicationCreateDto dto)
     {
@@ -41,6 +50,9 @@ public class MedicationsController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Обновляет существующий препарат.
+    /// </summary>
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, [FromBody] MedicationUpdateDto dto)
     {
@@ -55,6 +67,9 @@ public class MedicationsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Удаляет препарат пользователя.
+    /// </summary>
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {

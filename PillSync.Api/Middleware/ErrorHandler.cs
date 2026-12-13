@@ -3,6 +3,9 @@ using System.Text.Json;
 
 namespace PillSync.Api.Middleware;
 
+/// <summary>
+/// Глобальный middleware для перехвата необработанных исключений и возврата клиенту JSON с ошибкой.
+/// </summary>
 public class ErrorHandlerMiddleware
 {
     private readonly RequestDelegate _next;
@@ -14,6 +17,9 @@ public class ErrorHandlerMiddleware
         _logger = logger;
     }
 
+    /// <summary>
+    /// Перехватывает исключения, возникшие при обработке HTTP-запроса, и возвращает стандартизированный ответ.
+    /// </summary>
     public async Task Invoke(HttpContext context)
     {
         try
@@ -30,14 +36,14 @@ public class ErrorHandlerMiddleware
 
             // Формируем красивый ответ для клиента
             response.StatusCode = (int)HttpStatusCode.InternalServerError; // 500
-            
-            var result = JsonSerializer.Serialize(new 
-            { 
+
+            var result = JsonSerializer.Serialize(new
+            {
                 error = "Внутренняя ошибка сервера. Попробуйте позже.",
                 // В режиме разработки можно отдавать и детали, но для безопасности лучше скрыть
                 // details = error.Message 
             });
-            
+
             await response.WriteAsync(result);
         }
     }

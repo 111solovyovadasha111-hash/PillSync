@@ -5,6 +5,9 @@ using PillSync.DTO;
 
 namespace PillSync.Api.Controllers;
 
+/// <summary>
+/// Контроллер для работы с профилем пользователя.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
@@ -19,6 +22,9 @@ public class ProfileController : ControllerBase
 
     private string? GetCurrentUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
+    /// <summary>
+    /// Возвращает профиль текущего пользователя.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetProfile()
     {
@@ -29,6 +35,9 @@ public class ProfileController : ControllerBase
         return Ok(profile);
     }
 
+    /// <summary>
+    /// Обновляет профиль текущего пользователя.
+    /// </summary>
     [HttpPut]
     public async Task<IActionResult> UpdateProfile([FromBody] UserProfileDto dto)
     {

@@ -3,9 +3,14 @@ using PillSync.Data;
 
 namespace PillSync.Tests;
 
+/// <summary>
+/// Базовый класс для тестов, предоставляющий In-Memory базу данных.
+/// </summary>
 public static class TestBase
 {
-    // Вспомогательный метод для создания базы в памяти
+    /// <summary>
+    /// Создает новый экземпляр AppDbContext, использующий базу данных в памяти.
+    /// </summary>
     public static AppDbContext CreateInMemoryDbContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()

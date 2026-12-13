@@ -4,10 +4,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PillSync.Api.Services;
 
+/// <summary>
+/// Сервис для генерации и управления расписанием приема препаратов.
+/// </summary>
 public class ScheduleService : IScheduleService
 {
     private readonly AppDbContext _context;
     private readonly ILogger<ScheduleService> _logger;
+
+    /// <summary>
+    /// Смещение часового пояса Екатеринбурга (UTC+5).
+    /// </summary>
     private static readonly TimeSpan EkbOffset = TimeSpan.FromHours(5);
 
     public ScheduleService(AppDbContext context, ILogger<ScheduleService> logger)
@@ -16,7 +23,9 @@ public class ScheduleService : IScheduleService
         _logger = logger;
     }
 
-    // Метод генерации событий для препарата
+    /// <summary>
+    /// Генерирует события приема для указанного препарата на заданное количество дней вперед.
+    /// </summary>
     public async Task GenerateEventsForMedicationAsync(Medication medication, int daysAhead = 7)
     {
         // Если препарат "По необходимости" - события не генерируем
@@ -58,10 +67,10 @@ public class ScheduleService : IScheduleService
             {
                 // Пользователь вводит время по Екатеринбургу (MVP). Переводим в UTC для хранения в базе.
                 var scheduledTime = currentDate.Add(time.ToTimeSpan()).Subtract(EkbOffset);
-                 
+
                 // Проверяем, нет ли уже такого события (защита от дублей)
-                var exists = await _context.DoseEvents.AnyAsync(e => 
-                    e.MedicationId == medication.Id && 
+                var exists = await _context.DoseEvents.AnyAsync(e =>
+                    e.MedicationId == medication.Id &&
                     e.ScheduledAt == scheduledTime);
 
                 if (!exists)
@@ -86,7 +95,9 @@ public class ScheduleService : IScheduleService
         }
     }
 
-    // Проверка, подходит ли текущий день под частоту (Каждый день, Каждые N дней и т.д.)
+    /// <summary>
+    /// Проверяет, подходит ли текущий день под частоту приема препарата.
+    /// </summary>
     private static bool IsDayMatchingFrequency(Medication med, DateTime startDate, DateTime currentDate)
     {
         var daysDiff = (currentDate - startDate).Days;
@@ -96,13 +107,15 @@ public class ScheduleService : IScheduleService
             FrequencyKind.Daily => true,
             FrequencyKind.EveryNDays => daysDiff % med.Interval == 0,
             FrequencyKind.EveryNWeeks => daysDiff % (med.Interval * 7) == 0,
-            FrequencyKind.EveryNMonths => 
+            FrequencyKind.EveryNMonths =>
                 startDate.AddMonths(daysDiff / 30) == currentDate, // Упрощённо для месяцев
             _ => false
         };
     }
-    
-    // Удаляет все будущие (неотмеченные) события для препарата, чтобы пересоздать их с новым временем
+
+    /// <summary>
+    /// Удаляет все будущие (неотмеченные) события для препарата, чтобы пересоздать их с новым временем.
+    /// </summary>
     public async Task ClearFutureEventsForMedicationAsync(int medicationId)
     {
         var now = DateTime.UtcNow;

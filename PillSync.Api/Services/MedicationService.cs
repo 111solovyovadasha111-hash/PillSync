@@ -5,6 +5,9 @@ using PillSync.DTO;
 
 namespace PillSync.Api.Services;
 
+/// <summary>
+/// Сервис для управления препаратами пользователя (CRUD) с генерацией событий приема.
+/// </summary>
 public class MedicationService : IMedicationService
 {
     private readonly AppDbContext _context;
@@ -16,6 +19,10 @@ public class MedicationService : IMedicationService
         _scheduleService = scheduleService;
     }
 
+    /// <summary>
+    /// Возвращает список всех препаратов, принадлежащих пользователю.
+    /// </summary>
+    /// <returns>Список препаратов пользователя.</returns>
     public async Task<List<Medication>> GetAllForUserAsync(string userId)
     {
         return await _context.Medications
@@ -23,6 +30,10 @@ public class MedicationService : IMedicationService
             .ToListAsync();
     }
 
+    /// <summary>
+    /// Создает новый препарат для пользователя и генерирует события приема.
+    /// </summary>
+    /// <returns>Созданный препарат.</returns>
     public async Task<Medication> CreateAsync(string userId, MedicationCreateDto dto)
     {
         // Валидация периода приёма
@@ -54,6 +65,10 @@ public class MedicationService : IMedicationService
         return medication;
     }
 
+    /// <summary>
+    /// Обновляет существующий препарат и пересоздает его события приема.
+    /// </summary>
+    /// <returns>true, если препарат найден и обновлен; иначе false.</returns>
     public async Task<bool> UpdateAsync(string userId, int id, MedicationUpdateDto dto)
     {
         var medication = await _context.Medications
@@ -87,6 +102,10 @@ public class MedicationService : IMedicationService
         return true;
     }
 
+    /// <summary>
+    /// Удаляет препарат пользователя.
+    /// </summary>
+    /// <returns>true, если препарат найден и удален; иначе false.</returns>
     public async Task<bool> DeleteAsync(string userId, int id)
     {
         var medication = await _context.Medications

@@ -4,6 +4,9 @@ using PillSync.Api.Handlers;
 
 namespace PillSync.Api.Controllers;
 
+/// <summary>
+/// Контроллер для работы с событиями приема препаратов (календарь и отметки).
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
@@ -18,6 +21,9 @@ public class EventsController : ControllerBase
 
     private string? GetCurrentUserId() => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 
+    /// <summary>
+    /// Возвращает список событий приема на указанную дату.
+    /// </summary>
     [HttpGet]
     public async Task<IActionResult> GetEvents([FromQuery] DateTime? date)
     {
@@ -28,6 +34,9 @@ public class EventsController : ControllerBase
         return Ok(events);
     }
 
+    /// <summary>
+    /// Отмечает событие приема как «Принят» или «Пропущен».
+    /// </summary>
     [HttpPatch("{eventId}/mark")]
     public async Task<IActionResult> MarkEvent(int eventId, [FromQuery] string status)
     {
@@ -41,6 +50,9 @@ public class EventsController : ControllerBase
         return Ok(new { message = "Статус обновлён" });
     }
 
+    /// <summary>
+    /// Возвращает количество просроченных приемов для отображения бейджика.
+    /// </summary>
     [HttpGet("overdue-count")]
     public async Task<IActionResult> GetOverdueCount()
     {
