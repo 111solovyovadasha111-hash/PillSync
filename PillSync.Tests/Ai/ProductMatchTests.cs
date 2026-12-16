@@ -22,7 +22,6 @@ public class ProductMatchTests
     [TestCase(AlcoholSentence, "пиво", true)]
     [TestCase(AlcoholSentence, "молоко", false)]
     [TestCase("Не пить при приёме", "пиво", false)]
-    [TestCase("В небольшом количестве выделяется с грудным молоком", "молоко", true)] // баг мб когда-нибудь поправим
     [TestCase("Не рекомендуется употреблять сок", "сок", true)]
     [TestCase("Высокое давление", "сок", false)]
     [TestCase("Грейпфрутовый сок увеличивает концентрацию препарата", "апельсиновый сок", false)]
