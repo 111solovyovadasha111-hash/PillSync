@@ -16,6 +16,7 @@ internal static class FormCheck
         [ReleaseFormKind.Drops] = new(@"капл", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         [ReleaseFormKind.Inhaler] = new(@"ингал", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         [ReleaseFormKind.Powder] = new(@"порош", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        [ReleaseFormKind.Capsule] = new(@"капсул", RegexOptions.IgnoreCase | RegexOptions.Compiled),
     };
 
     private static readonly Regex OtherForms = new(

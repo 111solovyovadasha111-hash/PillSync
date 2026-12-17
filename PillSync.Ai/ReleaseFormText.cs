@@ -13,6 +13,7 @@ namespace PillSync.Ai;
         ReleaseFormKind.Drops => "капли; способ применения не указан",
         ReleaseFormKind.Inhaler => "ингаляционная форма",
         ReleaseFormKind.Powder => "порошок; способ применения не указан",
+        ReleaseFormKind.Capsule => "капсулы",
         _ => "форма выпуска не указана"
     };
 
