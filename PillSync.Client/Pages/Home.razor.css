@@ -179,3 +179,23 @@
     background-color: #F0F0F0;
     margin: 4px 0;
 }
+
+.med-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.med-time {
+    font-weight: 700;
+    color: #4C2882;
+    background: #EFE9F8;
+    padding: 3px 8px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.med-dose {
+    font-size: 13px;
+    color: #7D7D7D;
+}

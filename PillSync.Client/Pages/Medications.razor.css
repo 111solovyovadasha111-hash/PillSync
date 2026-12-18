@@ -1,137 +1,200 @@
-/* Главный контейнер экрана */
-.meds-container {
+/* Главный контейнер страницы препаратов */
+.medications-page {
     display: flex;
     flex-direction: column;
-    min-height: calc(100vh - 110px);
+    width: 100%;
+    min-height: calc(100vh - 65px);
+    max-width: 440px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    background-color: #FFFFFF;
     position: relative;
-    user-select: none;
+    padding: 16px 20px 100px 20px;
 }
 
-/* Шапка общего списка */
-.main-header {
-    text-align: center;
-    padding: 8px 0 24px 0;
-}
-
-/* Шапка детального экрана со стрелочкой */
-.sub-header {
+/* Шапка */
+.med-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 8px 0 24px 0;
-}
-
-.header-title {
-    font-size: 18px;
-    font-weight: 700;
-    margin: 0;
-    color: #111111;
+    justify-content: center;
+    position: relative;
+    width: 100%;
+    padding: 12px 0 20px 0;
+    box-sizing: border-box;
 }
 
 .back-btn {
+    position: absolute;
+    left: 0;
     background: none;
     border: none;
     font-size: 24px;
+    color: #111111;
     cursor: pointer;
-    color: #222222;
     padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
-.header-spacer {
-    width: 28px;
+.page-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111111;
+    margin: 0;
+    text-align: center;
 }
 
-/* Список карточек */
-.meds-list {
+/* Область контента */
+.med-content {
+    flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    flex: 1;
+    width: 100%;
+    box-sizing: border-box;
 }
 
-/* Пустое состояние по центру */
+/* Экран 1: Пустое состояние */
 .empty-state {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 220px;
-    color: #8E8E93;
+    text-align: center;
+    color: #777777;
     font-size: 14px;
+    margin-top: 60px;
 }
 
-/* Карточка препарата в списке */
-.med-item-card {
+/* Экран 2: Список карточек */
+.med-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.med-card {
     background-color: #FFFFFF;
-    border: 1px solid #EAEAEA;
-    border-radius: 14px;
-    padding: 16px;
+    border: 1px solid #EBE4FB;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    box-sizing: border-box;
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
-.med-item-card:hover {
+.med-card:hover {
     border-color: #6C27FF;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(108, 39, 255, 0.08);
+    background-color: #FAF8FF;
 }
 
-.med-item-name {
-    font-size: 15px;
+.med-card-title {
+    font-size: 14px;
     font-weight: 600;
-    color: #222222;
+    color: #111111;
 }
 
-.med-item-sub {
+.med-card-subtitle {
     font-size: 12px;
     color: #777777;
-    margin-top: 4px;
 }
 
-/* ================= ЭКРАН СВЕДЕНИЙ О ПРЕПАРАТЕ ================= */
-.details-content {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.details-caption {
-    font-size: 12px;
-    color: #8E8E93;
-    margin-bottom: 2px;
-}
-
-/* 4 плашки информации */
-.info-box {
-    background-color: #FFFFFF;
-    border: 1px solid #EAEAEA;
-    border-radius: 14px;
-    padding: 16px;
-    font-size: 14px;
-    font-weight: 500;
-    color: #222222;
-}
-
-/* Фиолетовая круглая кнопка плюс (FAB) */
-.fab-btn {
+/* Фиксированная кнопка (+) */
+.fab-container {
     position: fixed;
-    right: calc(50% - 220px);
-    bottom: 85px;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 440px;
+    pointer-events: none;
+    display: flex;
+    justify-content: flex-end;
+    padding-right: 20px;
+    box-sizing: border-box;
+    z-index: 50;
+}
+
+.fab-btn {
+    pointer-events: auto;
     width: 48px;
     height: 48px;
     border-radius: 50%;
     background-color: #6C27FF;
-    border: none;
     color: #FFFFFF;
-    font-size: 28px;
+    border: none;
+    font-size: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(108, 39, 255, 0.4);
-    transition: transform 0.2s;
-    z-index: 100;
+    box-shadow: 0px 4px 12px rgba(108, 39, 255, 0.35);
+    transition: transform 0.15s ease;
 }
 
-.fab-btn:hover {
-    transform: scale(1.05);
+.fab-btn:active {
+    transform: scale(0.92);
+}
+
+/* Экран 3: Карточки с деталями */
+.detail-label {
+    font-size: 13px;
+    color: #777777;
+    margin-bottom: 12px;
+    display: block;
+}
+
+.detail-cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.detail-card {
+    background-color: #FFFFFF;
+    border: 1px solid #EBE4FB;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 14px;
+    color: #222222;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Красная кнопка «Удалить» */
+.delete-container {
+    position: fixed;
+    bottom: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 440px;
+    padding: 0 20px;
+    box-sizing: border-box;
+    z-index: 40;
+}
+
+.btn-delete {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background-color: #D32F2F;
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.btn-delete:hover {
+    background-color: #B71C1C;
+}
+
+.btn-delete:active {
+    opacity: 0.9;
 }

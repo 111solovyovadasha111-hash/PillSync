@@ -218,3 +218,44 @@
 .w-100 {
     width: 100%;
 }
+
+/* Экран успеха */
+.success-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 20px 20px 40px 20px;
+    min-height: calc(100vh - 120px);
+    box-sizing: border-box;
+}
+
+.success-center-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.success-flower {
+    width: 90px;
+    height: 90px;
+    background-color: #F8E6EE;
+    border-radius: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+}
+
+.success-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #1A1A1A;
+    max-width: 260px;
+    line-height: 1.35;
+    margin: 0;
+}

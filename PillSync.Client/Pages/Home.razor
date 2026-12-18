@@ -1,5 +1,6 @@
 ﻿@page "/schedule"
-@using PillSync.Client.Models
+@inject PillSync.Client.Services.MedicationApiService MedicationApi
+@using PillSync.Client.Services
 @using System.Globalization
 @inject NavigationManager Navigation
 
@@ -14,25 +15,39 @@
 
     <!-- 2. СПИСОК ПРЕПАРАТОВ НА ВЫБРАННЫЙ ДЕНЬ -->
     <div class="med-list">
-        @if (TodayMeds.Count == 0)
+        @if (isLoadingMeds)
         {
-            <!-- Пустое состояние (Empty State) -->
             <div class="empty-state">
-                <p>Пока препаратов нет</p>
+                <p>Загрузка расписания...</p>
+            </div>
+        }
+        else if (TodayCards.Count == 0)
+        {
+            <!-- Пустое состояние -->
+            <div class="empty-state">
+                <p>На этот день препаратов нет</p>
             </div>
         }
         else
         {
-            @foreach (var med in TodayMeds)
+            @foreach (var card in TodayCards)
             {
                 <div class="med-card-wrapper">
                     <!-- Сама плашка препарата -->
-                    <div class="med-card @(selectedMedId == med.Id ? "card-focused" : "")" 
-                         @onclick="() => ToggleFocusMed(med.Id)">
-                        <span class="med-name">@med.Name</span>
+                    <div class="med-card @(selectedCardKey == card.UniqueKey ? "card-focused" : "")" 
+                         @onclick="() => ToggleFocusCard(card.UniqueKey)">
+                        
+                        <div class="med-info">
+                            <span class="med-time">@card.Time</span>
+                            <span class="med-name">@card.MedicationName</span>
+                            @if (!string.IsNullOrEmpty(card.DoseInfo))
+                            {
+                                <span class="med-dose">(@card.DoseInfo)</span>
+                            }
+                        </div>
                         
                         <div class="med-status">
-                            @if (med.IsTaken)
+                            @if (card.IsTaken)
                             {
                                 <span class="check-icon">✓</span>
                             }
@@ -44,9 +59,9 @@
                     </div>
 
                     <!-- Кнопка "Принять", которая раскрывается при клике на невыпитый препарат -->
-                    @if (selectedMedId == med.Id && !med.IsTaken)
+                    @if (selectedCardKey == card.UniqueKey && !card.IsTaken)
                     {
-                        <button class="btn-take" @onclick="() => MarkAsTaken(med)">
+                        <button class="btn-take" @onclick="() => MarkAsTaken(card)">
                             Принять
                         </button>
                     }
@@ -81,15 +96,96 @@
 </div>
 
 @code {
-    private DateTime currentDate = DateTime.Today; // Текущая выбранная дата
-    private string? selectedMedId = null;          // На какой карточке нажали "Принять"
-    private bool isPlusMenuOpen = false;           // Открыто ли меню плюса
+    private List<MedicationDto> serverMedications = new();
+    private bool isLoadingMeds = true;
+    private DateTime currentDate = DateTime.Today;
+    private string? selectedCardKey = null;
+    private bool isPlusMenuOpen = false;
 
-    // Фильтруем препараты только для выбранной даты
-    private List<ScheduledMedication> TodayMeds =>
-        MedicationStore.Medications.Where(m => m.Date.Date == currentDate.Date).ToList();
+    // Хранилище принятых препаратов
+    private HashSet<string> takenCards = new();
 
-    // Красивый формат даты на русском: "Воскресенье, 1 Ноября"
+    public class DayScheduleCard
+    {
+        public string UniqueKey { get; set; } = "";
+        public int MedicationId { get; set; }
+        public string MedicationName { get; set; } = "";
+        public string DoseInfo { get; set; } = "";
+        public string Time { get; set; } = "";
+        public bool IsTaken { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMedications();
+    }
+
+    private async Task LoadMedications()
+    {
+        isLoadingMeds = true;
+        try
+        {
+            serverMedications = await MedicationApi.GetMedicationsAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки расписания: {ex.Message}");
+        }
+        finally
+        {
+            isLoadingMeds = false;
+        }
+    }
+
+    private List<DayScheduleCard> TodayCards
+    {
+        get
+        {
+            var list = new List<DayScheduleCard>();
+
+            foreach (var med in serverMedications)
+            {
+                // Проверяем попадание дня в диапазон курса
+                if (currentDate.Date >= med.StartDate.Date && currentDate.Date <= med.EndDate.Date)
+                {
+                    if (med.IntakeTimes != null && med.IntakeTimes.Count > 0)
+                    {
+                        foreach (var intakeTime in med.IntakeTimes)
+                        {
+                            string timeStr = intakeTime.Length >= 5 ? intakeTime.Substring(0, 5) : intakeTime;
+                            string uniqueKey = $"{med.Id}_{currentDate:yyyyMMdd}_{timeStr}";
+
+                            list.Add(new DayScheduleCard
+                            {
+                                UniqueKey = uniqueKey,
+                                MedicationId = med.Id,
+                                MedicationName = med.Name,
+                                DoseInfo = !string.IsNullOrEmpty(med.Dose) ? $"{med.Dose} {med.DoseUnit}".Trim() : "",
+                                Time = timeStr,
+                                IsTaken = takenCards.Contains(uniqueKey)
+                            });
+                        }
+                    }
+                    else
+                    {
+                        string uniqueKey = $"{med.Id}_{currentDate:yyyyMMdd}_day";
+                        list.Add(new DayScheduleCard
+                        {
+                            UniqueKey = uniqueKey,
+                            MedicationId = med.Id,
+                            MedicationName = med.Name,
+                            DoseInfo = !string.IsNullOrEmpty(med.Dose) ? $"{med.Dose} {med.DoseUnit}".Trim() : "",
+                            Time = "В течение дня",
+                            IsTaken = takenCards.Contains(uniqueKey)
+                        });
+                    }
+                }
+            }
+
+            return list.OrderBy(c => c.Time).ToList();
+        }
+    }
+
     private string FormatDate(DateTime date)
     {
         var culture = new CultureInfo("ru-RU");
@@ -97,28 +193,24 @@
         return char.ToUpper(str[0]) + str.Substring(1);
     }
 
-    // Стрелочки влево/вправо
     private void PrevDay() => currentDate = currentDate.AddDays(-1);
     private void NextDay() => currentDate = currentDate.AddDays(1);
 
-    // Клик на карточку препарата
-    private void ToggleFocusMed(string id)
+    private void ToggleFocusCard(string key)
     {
-        selectedMedId = selectedMedId == id ? null : id;
+        selectedCardKey = selectedCardKey == key ? null : key;
     }
 
-    // Нажатие на кнопку "Принять"
-    private void MarkAsTaken(ScheduledMedication med)
+    private void MarkAsTaken(DayScheduleCard card)
     {
-        med.IsTaken = true;
-        selectedMedId = null; // прячем кнопку, показываем галочку
+        takenCards.Add(card.UniqueKey);
+        card.IsTaken = true;
+        selectedCardKey = null;
     }
 
-    // Логика меню плюсика
     private void TogglePlusMenu() => isPlusMenuOpen = !isPlusMenuOpen;
     private void CloseMenuIfOpen() => isPlusMenuOpen = false;
 
-    // Переходы по пунктам всплывашки:
     private void GoToAddMedication()
     {
         isPlusMenuOpen = false;
@@ -128,6 +220,6 @@
     private void GoToAiCheck()
     {
         isPlusMenuOpen = false;
-        Navigation.NavigateTo("/"); // Переходим на стартовый ИИ-чат
+        Navigation.NavigateTo("/ai-check");
     }
 }
