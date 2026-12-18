@@ -15,14 +15,14 @@ public class SmtpEmailSender : IEmailSender
 
     public async Task SendRegistrationCodeAsync(string email, string code)
     {
-        // ДЛЯ РАЗРАБОТКИ: просто выводим код в терминал, не мучая SMTP
-        Console.ForegroundColor = ConsoleColor.Green;
-        Console.WriteLine($"\n========================================");
-        Console.WriteLine($"[DEV EMAIL] Код для {email}: >>> {code} <<<");
-        Console.WriteLine($"========================================\n");
-        Console.ResetColor();
+        // ДЛЯ (светы)РАЗРАБОТКИ: просто выводим код в терминал, не мучая SMTP
+        //Console.ForegroundColor = ConsoleColor.Green;
+        //Console.WriteLine($"\n========================================");
+        //Console.WriteLine($"[DEV EMAIL] Код для {email}: >>> {code} <<<");
+        //Console.WriteLine($"========================================\n");
+        //Console.ResetColor();
 
-        return; // Выходим сразу, не подключаясь к MailKit
+        //return; // Выходим сразу, не подключаясь к MailKit
         
         var message = new MimeMessage();
 
