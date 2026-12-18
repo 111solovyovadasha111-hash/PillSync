@@ -1,4 +1,5 @@
 ﻿@page "/schedule"
+@inject PillSync.Client.Services.EventsApiService EventsApi
 @inject PillSync.Client.Services.MedicationApiService MedicationApi
 @inject IJSRuntime JS
 @using PillSync.Client.Services
@@ -23,7 +24,7 @@
                 <p>Загрузка расписания...</p>
             </div>
         }
-        else if (TodayCards.Count == 0)
+        else if (todayCardsList.Count == 0)
         {
             <!-- Пустое состояние -->
             <div class="empty-state">
@@ -32,7 +33,7 @@
         }
         else
         {
-            @foreach (var card in TodayCards)
+            @foreach (var card in todayCardsList)
             {
                 <div class="med-card-wrapper">
                     <!-- Сама плашка препарата -->
@@ -106,6 +107,7 @@
 </div>
 
 @code {
+    private List<DayScheduleCard> todayCardsList = new();
     private List<MedicationDto> serverMedications = new();
     private bool isLoadingMeds = true;
     private DateTime currentDate = DateTime.Today;
@@ -118,6 +120,7 @@
 
     public class DayScheduleCard
     {
+        public int EventId { get; set; }
         public string UniqueKey { get; set; } = "";
         public int MedicationId { get; set; }
         public string MedicationName { get; set; } = "";
@@ -129,7 +132,7 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadSavedTakenCards();
-        await LoadMedications();
+        await LoadScheduleAsync();
     }
 
     private async Task LoadSavedTakenCards()
@@ -144,7 +147,6 @@
         }
         catch
         {
-            // Если в браузере отключен localStorage
         }
     }
 
@@ -160,12 +162,85 @@
         }
     }
 
-    private async Task LoadMedications()
+    private async Task LoadScheduleAsync()
     {
         isLoadingMeds = true;
+        todayCardsList.Clear();
+        selectedCardKey = null;
+
         try
         {
-            serverMedications = await MedicationApi.GetMedicationsAsync();
+            // 1. Сначала пробуем получить реальные события из контроллера Events
+            var serverEvents = await EventsApi.GetEventsAsync(currentDate);
+
+            if (serverEvents != null && serverEvents.Count > 0)
+            {
+                todayCardsList = serverEvents.Select(e =>
+                {
+                    string timeStr = e.ScheduledAt.ToLocalTime().ToString("HH:mm");
+                    string uniqueKey = $"event_{e.Id}";
+                    bool isTakenOnServer = e.Status.Equals("Taken", StringComparison.OrdinalIgnoreCase);
+
+                    return new DayScheduleCard
+                    {
+                        EventId = e.Id,
+                        UniqueKey = uniqueKey,
+                        MedicationId = 0,
+                        MedicationName = e.MedicationName,
+                        DoseInfo = e.Dose,
+                        Time = timeStr,
+                        IsTaken = isTakenOnServer || takenCards.Contains(uniqueKey)
+                    };
+                }).OrderBy(c => c.Time).ToList();
+            }
+            else
+            {
+                // 2. Если на этот день в БД ещё нет сгенерированных событий, строим расписание из курсов препаратов
+                serverMedications = await MedicationApi.GetMedicationsAsync();
+                var fallbackList = new List<DayScheduleCard>();
+
+                foreach (var med in serverMedications)
+                {
+                    if (currentDate.Date >= med.StartDate.Date && currentDate.Date <= med.EndDate.Date)
+                    {
+                        if (med.IntakeTimes != null && med.IntakeTimes.Count > 0)
+                        {
+                            foreach (var intakeTime in med.IntakeTimes)
+                            {
+                                string timeStr = intakeTime.Length >= 5 ? intakeTime.Substring(0, 5) : intakeTime;
+                                string uniqueKey = $"{med.Id}_{currentDate:yyyyMMdd}_{timeStr}";
+
+                                fallbackList.Add(new DayScheduleCard
+                                {
+                                    EventId = 0,
+                                    UniqueKey = uniqueKey,
+                                    MedicationId = med.Id,
+                                    MedicationName = med.Name,
+                                    DoseInfo = !string.IsNullOrEmpty(med.Dose) ? $"{med.Dose} {med.DoseUnit}".Trim() : "",
+                                    Time = timeStr,
+                                    IsTaken = takenCards.Contains(uniqueKey)
+                                });
+                            }
+                        }
+                        else
+                        {
+                            string uniqueKey = $"{med.Id}_{currentDate:yyyyMMdd}_day";
+                            fallbackList.Add(new DayScheduleCard
+                            {
+                                EventId = 0,
+                                UniqueKey = uniqueKey,
+                                MedicationId = med.Id,
+                                MedicationName = med.Name,
+                                DoseInfo = !string.IsNullOrEmpty(med.Dose) ? $"{med.Dose} {med.DoseUnit}".Trim() : "",
+                                Time = "В течение дня",
+                                IsTaken = takenCards.Contains(uniqueKey)
+                            });
+                        }
+                    }
+                }
+
+                todayCardsList = fallbackList.OrderBy(c => c.Time).ToList();
+            }
         }
         catch (Exception ex)
         {
@@ -177,55 +252,6 @@
         }
     }
 
-    private List<DayScheduleCard> TodayCards
-    {
-        get
-        {
-            var list = new List<DayScheduleCard>();
-
-            foreach (var med in serverMedications)
-            {
-                // Проверяем попадание дня в диапазон курса
-                if (currentDate.Date >= med.StartDate.Date && currentDate.Date <= med.EndDate.Date)
-                {
-                    if (med.IntakeTimes != null && med.IntakeTimes.Count > 0)
-                    {
-                        foreach (var intakeTime in med.IntakeTimes)
-                        {
-                            string timeStr = intakeTime.Length >= 5 ? intakeTime.Substring(0, 5) : intakeTime;
-                            string uniqueKey = $"{med.Id}_{currentDate:yyyyMMdd}_{timeStr}";
-
-                            list.Add(new DayScheduleCard
-                            {
-                                UniqueKey = uniqueKey,
-                                MedicationId = med.Id,
-                                MedicationName = med.Name,
-                                DoseInfo = !string.IsNullOrEmpty(med.Dose) ? $"{med.Dose} {med.DoseUnit}".Trim() : "",
-                                Time = timeStr,
-                                IsTaken = takenCards.Contains(uniqueKey)
-                            });
-                        }
-                    }
-                    else
-                    {
-                        string uniqueKey = $"{med.Id}_{currentDate:yyyyMMdd}_day";
-                        list.Add(new DayScheduleCard
-                        {
-                            UniqueKey = uniqueKey,
-                            MedicationId = med.Id,
-                            MedicationName = med.Name,
-                            DoseInfo = !string.IsNullOrEmpty(med.Dose) ? $"{med.Dose} {med.DoseUnit}".Trim() : "",
-                            Time = "В течение дня",
-                            IsTaken = takenCards.Contains(uniqueKey)
-                        });
-                    }
-                }
-            }
-
-            return list.OrderBy(c => c.Time).ToList();
-        }
-    }
-
     private string FormatDate(DateTime date)
     {
         var culture = new CultureInfo("ru-RU");
@@ -233,8 +259,17 @@
         return char.ToUpper(str[0]) + str.Substring(1);
     }
 
-    private void PrevDay() => currentDate = currentDate.AddDays(-1);
-    private void NextDay() => currentDate = currentDate.AddDays(1);
+    private async Task PrevDay()
+    {
+        currentDate = currentDate.AddDays(-1);
+        await LoadScheduleAsync();
+    }
+
+    private async Task NextDay()
+    {
+        currentDate = currentDate.AddDays(1);
+        await LoadScheduleAsync();
+    }
 
     private void ToggleFocusCard(string key)
     {
@@ -247,6 +282,12 @@
         card.IsTaken = true;
         selectedCardKey = null;
         await SaveTakenCardsAsync();
+
+        // Отправляем отметку на бэкенд в PostgreSQL
+        if (card.EventId > 0)
+        {
+            await EventsApi.MarkEventAsync(card.EventId, "Taken");
+        }
     }
 
     private async Task UnmarkAsTaken(DayScheduleCard card)
@@ -255,6 +296,12 @@
         card.IsTaken = false;
         selectedCardKey = null;
         await SaveTakenCardsAsync();
+
+        // Отправляем отмену отметки на бэкенд в PostgreSQL
+        if (card.EventId > 0)
+        {
+            await EventsApi.MarkEventAsync(card.EventId, "Pending");
+        }
     }
 
     private void TogglePlusMenu() => isPlusMenuOpen = !isPlusMenuOpen;
