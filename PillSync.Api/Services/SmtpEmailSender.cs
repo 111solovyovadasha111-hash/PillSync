@@ -15,19 +15,28 @@ public class SmtpEmailSender : IEmailSender
 
     public async Task SendRegistrationCodeAsync(string email, string code)
     {
+        // Р”Р›РЇ Р РђР—Р РђР‘РћРўРљР: РїСЂРѕСЃС‚Рѕ РІС‹РІРѕРґРёРј РєРѕРґ РІ С‚РµСЂРјРёРЅР°Р», РЅРµ РјСѓС‡Р°СЏ SMTP
+        Console.ForegroundColor = ConsoleColor.Green;
+        Console.WriteLine($"\n========================================");
+        Console.WriteLine($"[DEV EMAIL] РљРѕРґ РґР»СЏ {email}: >>> {code} <<<");
+        Console.WriteLine($"========================================\n");
+        Console.ResetColor();
+
+        return; // Р’С‹С…РѕРґРёРј СЃСЂР°Р·Сѓ, РЅРµ РїРѕРґРєР»СЋС‡Р°СЏСЃСЊ Рє MailKit
+        
         var message = new MimeMessage();
 
         message.From.Add(
             new MailboxAddress(_options.FromName, _options.FromEmail));
 
         message.To.Add(MailboxAddress.Parse(email));
-        message.Subject = "Код регистрации PillSync";
+        message.Subject = "пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ PillSync";
 
         message.Body = new TextPart("plain")
         {
             Text =
-                $"Ваш код регистрации: {code}\n" +
-                "Он действует 10 минут. Никому не сообщайте этот код."
+                $"пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ: {code}\n" +
+                "пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ 10 пїЅпїЅпїЅпїЅпїЅ. пїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅ пїЅпїЅпїЅ."
         };
 
         var socketOptions = _options.UseSslOnConnect

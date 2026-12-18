@@ -1,4 +1,5 @@
 @page "/login"
+@inject PillSync.Client.Services.AuthApiService AuthApi
 @inject NavigationManager Navigation
 @using PillSync.Client.Models
 
@@ -80,17 +81,18 @@
         hasError = false;
         isLoading = true;
 
-        await Task.Delay(1000);
+        // Отправляем РЕАЛЬНЫЙ запрос на бэкенд
+        bool success = await AuthApi.LoginAsync(email, password);
         isLoading = false;
 
-        if (email.Contains("fail"))
+        if (success)
         {
-            hasError = true;
+            AuthService.Login(email);
+            Navigation.NavigateTo("/schedule"); // Переходим на экран расписания
         }
         else
         {
-            AuthService.Login(email);
-            Navigation.NavigateTo("/");
+            hasError = true; // Показываем красную ошибку, если пароль не подошел
         }
     }
 }

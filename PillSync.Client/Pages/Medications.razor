@@ -1,90 +1,161 @@
 @page "/medications"
-@using PillSync.Client.Models
+@using PillSync.Client.Services
+@inject MedicationApiService MedicationApi
 @inject NavigationManager Navigation
 
-<div class="meds-container">
-
-    @* ================= СОСТОЯНИЕ 1: ИНФОРМАЦИЯ О ПРЕПАРАТЕ ================= *@
-    @if (selectedMed != null)
+<div class="medications-page">
+    @if (selectedMed == null)
     {
-        <header class="sub-header">
-            <button class="back-btn" @onclick="CloseDetails">←</button>
-            <h2 class="header-title">@selectedMed.Name</h2>
-            <div class="header-spacer"></div>
+        <!-- ЭКРАНЫ 1 И 2: СПИСОК ТЕКУЩИХ ПРЕПАРАТОВ -->
+        <header class="med-header">
+            <h1 class="page-title">Текущие препараты</h1>
         </header>
 
-        <div class="details-content">
-            <span class="details-caption">Информация о препарате</span>
-
-            <!-- 4 плашки с характеристиками как на 3-м фрейме Figma -->
-            <div class="info-box">
-                @(string.IsNullOrWhiteSpace(selectedMed.Name) ? "Название не указано" : selectedMed.Name)
-            </div>
-
-            <div class="info-box">
-                @(string.IsNullOrWhiteSpace(selectedMed.Dose) ? "Дозировка не указана" : selectedMed.Dose)
-            </div>
-
-            <div class="info-box">
-                @(string.IsNullOrWhiteSpace(selectedMed.Form) ? "Форма не выбрана" : selectedMed.Form)
-            </div>
-
-            <div class="info-box">
-                @(string.IsNullOrWhiteSpace(selectedMed.Frequency) ? "Период не выбран" : selectedMed.Frequency)
-            </div>
-        </div>
-    }
-
-    @* ================= СОСТОЯНИЕ 2: СПИСОК ПРЕПАРАТОВ (ИЛИ ПУСТО) ================= *@
-    else
-    {
-        <header class="main-header">
-            <h2 class="header-title">Текущие препараты</h2>
-        </header>
-
-        <div class="meds-list">
-            @if (medicationsList.Count == 0)
+        <div class="med-content">
+            @if (isLoading)
             {
-                <!-- Пустое состояние (1-й фрейм Figma) -->
+                <div class="empty-state">
+                    <p>Загрузка препаратов...</p>
+                </div>
+            }
+            else if (medications.Count == 0)
+            {
                 <div class="empty-state">
                     <p>Пока препаратов нет</p>
                 </div>
             }
             else
             {
-                <!-- Заполненный список (2-й фрейм Figma) -->
-                @foreach (var med in medicationsList)
-                {
-                    <div class="med-item-card" @onclick="() => OpenDetails(med)">
-                        <div class="med-item-name">@med.Name</div>
-                        <div class="med-item-sub">
-                            @med.Dose @(string.IsNullOrWhiteSpace(med.Frequency) ? "" : "• " + med.Frequency)
+                <div class="med-cards-list">
+                    @foreach (var med in medications)
+                    {
+                        <div class="med-card" @onclick="() => selectedMed = med">
+                            <span class="med-card-title">@med.Name</span>
+                            <span class="med-card-subtitle">@GetMedSubtitle(med)</span>
                         </div>
-                    </div>
-                }
+                    }
+                </div>
             }
         </div>
 
-        <!-- Круглая фиолетовая кнопка добавления препарата (+) -->
-        <button class="fab-btn" title="Добавить препарат" @onclick="GoToAddMedication">
-            +
-        </button>
+        <!-- Фиксированная кнопка (+) в правом нижнем углу мобильного фрейма -->
+        <div class="fab-container">
+            <button type="button" class="fab-btn" @onclick='() => Navigation.NavigateTo("add-medication")'>
+                +
+            </button>
+        </div>
     }
+    else
+    {
+        <!-- ЭКРАН 3: ДЕТАЛИ ПРЕПАРАТА И УДАЛЕНИЕ -->
+        <header class="med-header">
+            <button type="button" class="back-btn" @onclick="() => selectedMed = null">←</button>
+            <h1 class="page-title">@selectedMed.Name</h1>
+        </header>
 
+        <div class="med-content">
+            <span class="detail-label">Информация о препарате</span>
+
+            <div class="detail-cards-list">
+                <div class="detail-card">
+                    @selectedMed.Name
+                </div>
+
+                <div class="detail-card">
+                    @(!string.IsNullOrEmpty(selectedMed.Dose) ? $"{selectedMed.Dose} {selectedMed.DoseUnit}".Trim() : "—")
+                </div>
+
+                <div class="detail-card">
+                    @GetDisplayReleaseForm(selectedMed.ReleaseForm)
+                </div>
+
+                <div class="detail-card">
+                    @GetDisplayFrequency(selectedMed)
+                </div>
+            </div>
+        </div>
+
+        <!-- Красная кнопка «Удалить» внизу экрана -->
+        <div class="delete-container">
+            <button type="button" class="btn-delete" @onclick="DeleteCurrentMedication">
+                Удалить
+            </button>
+        </div>
+    }
 </div>
 
 @code {
-    // Список автоматически читается из нашего общего хранилища памяти
-    private List<ScheduledMedication> medicationsList => MedicationStore.Medications;
+    private List<MedicationDto> medications = new();
+    private MedicationDto? selectedMed = null;
+    private bool isLoading = true;
 
-    // Какой препарат сейчас открыт для просмотра деталей (null = никакой)
-    private ScheduledMedication? selectedMed = null;
-
-    private void OpenDetails(ScheduledMedication med) => selectedMed = med;
-    private void CloseDetails() => selectedMed = null;
-
-    private void GoToAddMedication()
+    protected override async Task OnInitializedAsync()
     {
-        Navigation.NavigateTo("/add-medication");
+        await LoadMedicationsAsync();
+    }
+
+    private async Task LoadMedicationsAsync()
+    {
+        isLoading = true;
+        try
+        {
+            medications = await MedicationApi.GetMedicationsAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task DeleteCurrentMedication()
+    {
+        if (selectedMed == null) return;
+
+        var success = await MedicationApi.DeleteMedicationAsync(selectedMed.Id);
+        if (success)
+        {
+            selectedMed = null;
+            await LoadMedicationsAsync();
+        }
+    }
+
+    private string GetMedSubtitle(MedicationDto med)
+    {
+        var dose = !string.IsNullOrEmpty(med.Dose) ? $"{med.Dose} {med.DoseUnit}" : "";
+        var freq = GetDisplayFrequency(med);
+        return $"{dose} {freq}".Trim();
+    }
+
+    private string GetDisplayReleaseForm(string? form) => form switch
+    {
+        "Tablet" => "Таблетка",
+        "Capsule" => "Капсула",
+        "Injection" => "Инъекция",
+        "Liquid" => "Раствор (жидкость)",
+        "Drops" => "Капли",
+        "Inhaler" => "Ингалятор",
+        "Powder" => "Порошок",
+        _ => !string.IsNullOrEmpty(form) ? form : "Таблетка"
+    };
+
+    private string GetDisplayFrequency(MedicationDto med)
+    {
+        if (med.Interval > 1)
+        {
+            return $"Каждые {med.Interval} дня";
+        }
+        return med.Frequency switch
+        {
+            "Daily" => "Каждый день",
+            "Days" => $"Каждые {med.Interval} дн.",
+            "Weeks" => $"Каждые {med.Interval} нед.",
+            "Months" => $"Каждые {med.Interval} мес.",
+            "AsNeeded" => "По необходимости",
+            _ => "Каждый день"
+        };
     }
 }
