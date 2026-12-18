@@ -1,11 +1,32 @@
 ﻿@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@using PillSync.Client.Models
 
-<div class="mobile-container">
-    <!-- Сюда Blazor будет подставлять экран активной страницы -->
-    <main class="content-area">
+<div class="app-mobile-frame @(IsAuthScreen ? "auth-mode" : "")">
+    <main class="app-content-area @(IsAuthScreen ? "no-nav" : "")">
         @Body
     </main>
 
-    <!-- А вот наше нижнее меню, оно всегда на виду снизу -->
-    <NavMenu />
+    @if (!IsAuthScreen)
+    {
+        <NavMenu />
+    }
 </div>
+
+@code {
+    private bool IsAuthScreen =>
+        Navigation.Uri.Contains("/welcome") ||
+        Navigation.Uri.Contains("/login") ||
+        Navigation.Uri.Contains("/register") ||
+        Navigation.Uri.Contains("/forgot-password");
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += (s, e) => StateHasChanged();
+
+        if (!AuthService.IsAuthenticated && !IsAuthScreen)
+        {
+            Navigation.NavigateTo("/welcome");
+        }
+    }
+}

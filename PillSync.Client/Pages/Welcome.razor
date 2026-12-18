@@ -1,0 +1,19 @@
+@page "/welcome"
+@inject NavigationManager Navigation
+
+<div class="welcome-screen">
+    <div class="welcome-bg-overlay"></div>
+
+    <div class="welcome-content">
+        <h1 class="welcome-title">Добро пожаловать в PillSync!</h1>
+        <p class="welcome-subtitle">Приложение для проверки совместимости лекарственных препаратов и биологически активных добавок</p>
+
+        <button class="btn-create" @onclick='() => Navigation.NavigateTo("/register")'>
+            Создать аккаунт
+        </button>
+
+        <div class="welcome-login-link">
+            Уже есть аккаунт? <a href="javascript:void(0)" @onclick='() => Navigation.NavigateTo("/login")'>Войти</a>
+        </div>
+    </div>
+</div>
