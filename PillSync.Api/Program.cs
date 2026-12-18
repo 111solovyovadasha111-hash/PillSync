@@ -1,6 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using PillSync.Api.Extensions;
 using PillSync.Api.Filters;
-using Microsoft.EntityFrameworkCore;
+using PillSync.Api.Services;
 using PillSync.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +27,11 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddHealthChecks();
+
+//builder.Services.Configure<SmtpOptions>(
+//    builder.Configuration.GetSection("Smtp"));
+
+//builder.Services.AddTransient<IEmailSender, SmtpEmailSender>();
 
 var app = builder.Build();
 

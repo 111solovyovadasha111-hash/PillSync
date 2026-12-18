@@ -30,13 +30,13 @@ public class SmtpEmailSender : IEmailSender
             new MailboxAddress(_options.FromName, _options.FromEmail));
 
         message.To.Add(MailboxAddress.Parse(email));
-        message.Subject = "��� ����������� PillSync";
+        message.Subject = "Код регистрации PillSync";
 
         message.Body = new TextPart("plain")
         {
             Text =
-                $"��� ��� �����������: {code}\n" +
-                "�� ��������� 10 �����. ������ �� ��������� ���� ���."
+                $"Ваш код регистрации: {code}\n" +
+                "Он действует 10 минут. Никому не собщайте этот код."
         };
 
         var socketOptions = _options.UseSslOnConnect
