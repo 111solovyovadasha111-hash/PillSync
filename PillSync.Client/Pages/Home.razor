@@ -1,16 +1,18 @@
 ﻿@page "/schedule"
 @inject PillSync.Client.Services.MedicationApiService MedicationApi
+@inject IJSRuntime JS
 @using PillSync.Client.Services
 @using System.Globalization
+@using System.Text.Json
 @inject NavigationManager Navigation
 
 <div class="schedule-container" @onclick="CloseMenuIfOpen">
 
     <!-- 1. ШАПКА: Переключение дат стрелочками -->
     <header class="date-header">
-        <button class="arrow-btn" @onclick="PrevDay">←</button>
+        <button type="button" class="arrow-btn" @onclick="PrevDay">←</button>
         <h2 class="date-title">@FormatDate(currentDate)</h2>
-        <button class="arrow-btn" @onclick="NextDay">→</button>
+        <button type="button" class="arrow-btn" @onclick="NextDay">→</button>
     </header>
 
     <!-- 2. СПИСОК ПРЕПАРАТОВ НА ВЫБРАННЫЙ ДЕНЬ -->
@@ -34,7 +36,7 @@
             {
                 <div class="med-card-wrapper">
                     <!-- Сама плашка препарата -->
-                    <div class="med-card @(selectedCardKey == card.UniqueKey ? "card-focused" : "")" 
+                    <div class="med-card @(selectedCardKey == card.UniqueKey ? "card-focused" : "") @(card.IsTaken ? "card-taken" : "")" 
                          @onclick="() => ToggleFocusCard(card.UniqueKey)">
                         
                         <div class="med-info">
@@ -58,11 +60,19 @@
                         </div>
                     </div>
 
-                    <!-- Кнопка "Принять", которая раскрывается при клике на невыпитый препарат -->
+                    <!-- Кнопка "Принять" для невыпитого препарата -->
                     @if (selectedCardKey == card.UniqueKey && !card.IsTaken)
                     {
-                        <button class="btn-take" @onclick="() => MarkAsTaken(card)">
+                        <button type="button" class="btn-take" @onclick="() => MarkAsTaken(card)">
                             Принять
+                        </button>
+                    }
+
+                    <!-- Кнопка "Отменить приём" для уже выпитого препарата (если нажали случайно) -->
+                    @if (selectedCardKey == card.UniqueKey && card.IsTaken)
+                    {
+                        <button type="button" class="btn-cancel-take" @onclick="() => UnmarkAsTaken(card)">
+                            Отменить приём
                         </button>
                     }
                 </div>
@@ -74,12 +84,12 @@
     @if (isPlusMenuOpen)
     {
         <div class="plus-popup" @onclick:stopPropagation="true">
-            <button class="popup-item" @onclick="GoToAddMedication">
+            <button type="button" class="popup-item" @onclick="GoToAddMedication">
                 <span class="popup-icon">+</span>
                 <span>Добавить препарат</span>
             </button>
             <div class="popup-divider"></div>
-            <button class="popup-item" @onclick="GoToAiCheck">
+            <button type="button" class="popup-item" @onclick="GoToAiCheck">
                 <span class="popup-icon">📋</span>
                 <span>Проверить совместимость</span>
             </button>
@@ -87,7 +97,7 @@
     }
 
     <!-- 4. КРУГЛАЯ ФИОЛЕТОВАЯ КНОПКА ПЛЮС (FAB) -->
-    <button class="fab-btn @(isPlusMenuOpen ? "active" : "")" 
+    <button type="button" class="fab-btn @(isPlusMenuOpen ? "active" : "")" 
             @onclick:stopPropagation="true" 
             @onclick="TogglePlusMenu">
         +
@@ -104,6 +114,7 @@
 
     // Хранилище принятых препаратов
     private HashSet<string> takenCards = new();
+    private const string STORAGE_KEY = "pillsync_taken_cards_storage";
 
     public class DayScheduleCard
     {
@@ -117,7 +128,36 @@
 
     protected override async Task OnInitializedAsync()
     {
+        await LoadSavedTakenCards();
         await LoadMedications();
+    }
+
+    private async Task LoadSavedTakenCards()
+    {
+        try
+        {
+            var json = await JS.InvokeAsync<string?>("localStorage.getItem", STORAGE_KEY);
+            if (!string.IsNullOrEmpty(json))
+            {
+                takenCards = JsonSerializer.Deserialize<HashSet<string>>(json) ?? new();
+            }
+        }
+        catch
+        {
+            // Если в браузере отключен localStorage
+        }
+    }
+
+    private async Task SaveTakenCardsAsync()
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(takenCards);
+            await JS.InvokeVoidAsync("localStorage.setItem", STORAGE_KEY, json);
+        }
+        catch
+        {
+        }
     }
 
     private async Task LoadMedications()
@@ -201,11 +241,20 @@
         selectedCardKey = selectedCardKey == key ? null : key;
     }
 
-    private void MarkAsTaken(DayScheduleCard card)
+    private async Task MarkAsTaken(DayScheduleCard card)
     {
         takenCards.Add(card.UniqueKey);
         card.IsTaken = true;
         selectedCardKey = null;
+        await SaveTakenCardsAsync();
+    }
+
+    private async Task UnmarkAsTaken(DayScheduleCard card)
+    {
+        takenCards.Remove(card.UniqueKey);
+        card.IsTaken = false;
+        selectedCardKey = null;
+        await SaveTakenCardsAsync();
     }
 
     private void TogglePlusMenu() => isPlusMenuOpen = !isPlusMenuOpen;

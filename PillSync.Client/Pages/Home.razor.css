@@ -5,6 +5,11 @@
     min-height: calc(100vh - 110px);
     position: relative;
     user-select: none;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 0 20px 100px 20px;
 }
 
 /* Шапка с датой и стрелками */
@@ -73,10 +78,30 @@
     border-color: #6C27FF;
 }
 
+.med-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.med-time {
+    font-weight: 700;
+    color: #4C2882;
+    background: #EFE9F8;
+    padding: 3px 8px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
 .med-name {
     font-size: 15px;
     font-weight: 600;
     color: #222222;
+}
+
+.med-dose {
+    font-size: 13px;
+    color: #7D7D7D;
 }
 
 .status-waiting {
@@ -108,11 +133,29 @@
     background-color: #5A1FE0;
 }
 
+/* Аккуратная кнопка "Отменить приём" */
+.btn-cancel-take {
+    background-color: #F3F4F6;
+    color: #6B7280;
+    border: 1px solid #E5E7EB;
+    border-radius: 10px;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-cancel-take:hover {
+    background-color: #E5E7EB;
+    color: #374151;
+}
+
 /* ================= КНОПКА ПЛЮС (FAB) ================= */
 .fab-btn {
     position: fixed;
-    right: calc(50% - 220px); /* Привязана к правому краю мобильного фрейма */
-    bottom: 85px;             /* Чуть выше нижнего меню */
+    right: calc(50% - 200px);
+    bottom: 85px;
     width: 48px;
     height: 48px;
     border-radius: 50%;
@@ -130,14 +173,14 @@
 }
 
 .fab-btn.active {
-    transform: rotate(45deg); /* Плюсик красиво поворачивается в крестик */
+    transform: rotate(45deg);
 }
 
 /* ================= ВСПЛЫВАЮЩАЯ ПЛАШКА МЕНЮ ================= */
 .plus-popup {
     position: fixed;
-    right: calc(50% - 220px);
-    bottom: 142px;            /* Появляется ровно над плюсиком */
+    right: calc(50% - 200px);
+    bottom: 142px;
     background-color: #FFFFFF;
     border: 1px solid #EBE4FB;
     border-radius: 16px;
@@ -178,24 +221,4 @@
     height: 1px;
     background-color: #F0F0F0;
     margin: 4px 0;
-}
-
-.med-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.med-time {
-    font-weight: 700;
-    color: #4C2882;
-    background: #EFE9F8;
-    padding: 3px 8px;
-    border-radius: 8px;
-    font-size: 13px;
-}
-
-.med-dose {
-    font-size: 13px;
-    color: #7D7D7D;
 }

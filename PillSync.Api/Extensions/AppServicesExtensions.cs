@@ -35,13 +35,15 @@ public static class AppServicesExtensions
         
         services.AddScoped<AuthHandler>();
         services.AddScoped<MedicationsHandler>();
-        //services.AddScoped<EventHandler>();
+        services.AddScoped<EventsHandler>();
         services.AddScoped<ProfileHandler>();
 
         services.Configure<SmtpOptions>(config.GetSection("Smtp"));
         services.AddTransient<IEmailSender, SmtpEmailSender>();
         
         services.AddValidatorsFromAssemblyContaining<MedicationCreateDtoValidator>();
+
+        services.AddHealthChecks();
         
         return services;
     }
