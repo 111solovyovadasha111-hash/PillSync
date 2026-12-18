@@ -15,5 +15,6 @@ builder.Services.AddScoped<PillSync.Client.Services.AuthApiService>();
 builder.Services.AddScoped<PillSync.Client.Services.MedicationApiService>();
 builder.Services.AddScoped<PillSync.Client.Services.EventsApiService>();
 builder.Services.AddScoped<PillSync.Client.Services.AiPlannerApiService>();
+builder.Services.AddScoped<PillSync.Client.Services.ProfileApiService>();
 
 await builder.Build().RunAsync();

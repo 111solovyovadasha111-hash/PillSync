@@ -1,4 +1,7 @@
 @page "/settings"
+@inject PillSync.Client.Services.ProfileApiService ProfileApi
+@using PillSync.Client.Services
+@using System.Globalization
 
 <div class="settings-container">
     <header class="settings-header">
@@ -70,11 +73,11 @@
 
         <div class="section-label mt-16">Настройки приложения</div>
 
-        <!-- Тумблер: теперь он переключается тихо и без плашек -->
+        <!-- Тумблер -->
         <div class="field-card switch-card">
             <span class="switch-title">Напоминание о приёме препаратов</span>
             <label class="toggle-switch">
-                <input type="checkbox" @bind="isRemindersEnabled" />
+                <input type="checkbox" @bind="isRemindersEnabled" @bind:after="OnRemindersToggled" />
                 <span class="slider"></span>
             </label>
         </div>
@@ -93,28 +96,66 @@
 </div>
 
 @code {
-    // Поля профиля
     private string profileName = "";
     private string profileAge = "";
     private string profileGender = "";
     private string profileWeight = "";
     private string profileDiseases = "";
+    private string userEmail = "";
     
-    // Тумблер (включен по умолчанию)
     private bool isRemindersEnabled = true;
 
-    // Память программы только для текстовых полей
     private string savedName = "";
     private string savedAge = "";
     private string savedGender = "";
     private string savedWeight = "";
     private string savedDiseases = "";
+    private bool savedReminders = true;
 
-    // Состояние плашки
     private bool showSavedToast = false;
     private CancellationTokenSource? toastCts;
 
-    // Проверяем изменения только в текстовых полях профиля
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProfileFromApi();
+    }
+
+    private async Task LoadProfileFromApi()
+    {
+        var profile = await ProfileApi.GetProfileAsync();
+        if (profile != null)
+        {
+            userEmail = profile.Email ?? "";
+            profileName = profile.FullName ?? "";
+            profileAge = profile.Age.HasValue ? profile.Age.Value.ToString() : "";
+            profileGender = profile.Gender ?? "";
+            profileWeight = profile.Weight.HasValue ? profile.Weight.Value.ToString(CultureInfo.InvariantCulture) : "";
+            
+            // Если с сервера пришел список заболеваний, склеиваем их в строку через запятую
+            profileDiseases = (profile.ChronicDiseases != null && profile.ChronicDiseases.Count > 0)
+                ? string.Join(", ", profile.ChronicDiseases)
+                : "";
+
+            isRemindersEnabled = profile.RemindersEnabled;
+
+            savedName = profileName;
+            savedAge = profileAge;
+            savedGender = profileGender;
+            savedWeight = profileWeight;
+            savedDiseases = profileDiseases;
+            savedReminders = isRemindersEnabled;
+        }
+    }
+
+    private async Task OnRemindersToggled()
+    {
+        if (isRemindersEnabled != savedReminders)
+        {
+            savedReminders = isRemindersEnabled;
+            await SendProfileToApi();
+        }
+    }
+
     private async Task CheckAndSave()
     {
         bool hasChanges = 
@@ -129,15 +170,50 @@
             return;
         }
 
-        // Обновляем память
         savedName = profileName;
         savedAge = profileAge;
         savedGender = profileGender;
         savedWeight = profileWeight;
         savedDiseases = profileDiseases;
 
-        // Показываем зеленую плашку
-        await TriggerToast();
+        var success = await SendProfileToApi();
+        if (success)
+        {
+            await TriggerToast();
+        }
+    }
+
+    private async Task<bool> SendProfileToApi()
+    {
+        int? ageVal = int.TryParse(profileAge.Trim(), out var a) ? a : null;
+        
+        double? weightVal = null;
+        var cleanWeight = profileWeight.Trim().Replace(',', '.');
+        if (double.TryParse(cleanWeight, NumberStyles.Any, CultureInfo.InvariantCulture, out var w))
+        {
+            weightVal = w;
+        }
+
+        // Превращаем введенную пользователем строку в List<string> (разделяя по запятым)
+        var diseasesList = string.IsNullOrWhiteSpace(profileDiseases)
+            ? new List<string>()
+            : profileDiseases.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                             .Select(s => s.Trim())
+                             .Where(s => !string.IsNullOrEmpty(s))
+                             .ToList();
+
+        var dto = new UserProfileDto
+        {
+            FullName = string.IsNullOrWhiteSpace(profileName) ? null : profileName.Trim(),
+            Email = userEmail,
+            Age = ageVal,
+            Gender = string.IsNullOrWhiteSpace(profileGender) ? null : profileGender.Trim(),
+            Weight = weightVal,
+            ChronicDiseases = diseasesList, // Передаем List<string>
+            RemindersEnabled = isRemindersEnabled
+        };
+
+        return await ProfileApi.UpdateProfileAsync(dto);
     }
 
     private async Task TriggerToast()
