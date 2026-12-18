@@ -432,22 +432,37 @@
     }
 
     // Применение нового расписания в базу данных
+    // Применение нового расписания в базу данных
     private async Task ApplyPlanAsync(PlanProposalDto plan)
     {
+        bool allSuccess = true;
+
         foreach (var item in plan.Items)
         {
-            var existing = userMedications.FirstOrDefault(m => m.Name.Contains(item.MedicationName, StringComparison.OrdinalIgnoreCase));
+            var existing = userMedications.FirstOrDefault(m => 
+                m.Name.Trim().Equals(item.MedicationName.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                m.Name.Contains(item.MedicationName, StringComparison.OrdinalIgnoreCase));
+
             if (existing != null)
             {
-                var times = item.RecommendedTime.Split(',', StringSplitOptions.TrimEntries)
+                var times = item.RecommendedTime
+                    .Split(',', StringSplitOptions.TrimEntries)
                     .Select(t => t.Length == 5 ? $"{t}:00" : t)
                     .ToList();
 
-                await MedicationApi.UpdateMedicationTimeAsync(existing.Id, times);
+                var success = await MedicationApi.UpdateMedicationTimeAsync(existing, times);
+                if (!success)
+                {
+                    allSuccess = false;
+                }
             }
         }
 
-        plan.IsApplied = true;
-        StateHasChanged();
+        if (allSuccess)
+        {
+            plan.IsApplied = true;
+            await LoadUserMedications();
+            StateHasChanged();
+        }
     }
 }

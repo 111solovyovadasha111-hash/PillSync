@@ -56,18 +56,37 @@ public class MedicationApiService
         }
     }
 
-    public async Task<bool> UpdateMedicationTimeAsync(int medicationId, List<string> newIntakeTimes)
+    public async Task<bool> UpdateMedicationTimeAsync(MedicationDto med, List<string> newIntakeTimes)
     {
         SetAuthHeader();
         try
         {
-            var payload = new { IntakeTimes = newIntakeTimes };
-            var response = await _http.PutAsJsonAsync($"api/Medications/{medicationId}", payload);
+            var payload = new
+            {
+                name = med.Name,
+                activeIngredient = med.ActiveIngredient ?? med.Name,
+                dose = med.Dose,
+                doseUnit = med.DoseUnit,
+                startDate = med.StartDate,
+                endDate = med.EndDate,
+                intakeTimes = newIntakeTimes,
+                releaseForm = string.IsNullOrEmpty(med.ReleaseForm) ? "Tablet" : med.ReleaseForm,
+                frequency = string.IsNullOrEmpty(med.Frequency) ? "Daily" : med.Frequency,
+                interval = med.Interval > 0 ? med.Interval : 1,
+                dosesPerDay = newIntakeTimes.Count > 0 ? newIntakeTimes.Count : 1
+            };
+
+            var response = await _http.PutAsJsonAsync($"api/Medications/{med.Id}", payload);
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Content.ReadAsStringAsync();
+                Console.WriteLine($"Ошибка обновления времени ({response.StatusCode}): {errorBody}");
+            }
             return response.IsSuccessStatusCode;
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Ошибка при обновлении времени: {ex.Message}");
+            Console.WriteLine($"[API Error UpdateMedicationTime]: {ex.Message}");
             return false;
         }
     }
