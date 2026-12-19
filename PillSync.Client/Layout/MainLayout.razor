@@ -1,5 +1,7 @@
 ﻿@inherits LayoutComponentBase
+@implements IDisposable
 @inject NavigationManager Navigation
+@inject PillSync.Client.Services.AuthApiService AuthService
 @using PillSync.Client.Models
 
 <div class="app-mobile-frame @(IsAuthScreen ? "auth-mode" : "")">
@@ -20,13 +22,55 @@
         Navigation.Uri.Contains("/register") ||
         Navigation.Uri.Contains("/forgot-password");
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        Navigation.LocationChanged += (s, e) => StateHasChanged();
+        Navigation.LocationChanged += OnLocationChanged;
+        await CheckAndRedirectAsync();
+    }
 
+    private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        await CheckAndRedirectAsync();
+        StateHasChanged();
+    }
+
+    private async Task CheckAndRedirectAsync()
+    {
+        await AuthService.CheckAuthStatusAsync();
+
+        var relativePath = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0].Trim('/');
+
+        // 1. Если открыт чистый адрес http://localhost:5075/
+        if (string.IsNullOrEmpty(relativePath))
+        {
+            if (AuthService.IsAuthenticated)
+            {
+                Navigation.NavigateTo("/schedule", replace: true);
+            }
+            else
+            {
+                Navigation.NavigateTo("/welcome", replace: true);
+            }
+            return;
+        }
+
+        // 2. Если пользователь не вошел и пытается открыть закрытые экраны
         if (!AuthService.IsAuthenticated && !IsAuthScreen)
         {
-            Navigation.NavigateTo("/welcome");
+            Navigation.NavigateTo("/welcome", replace: true);
+            return;
         }
+
+        // 3. Если пользователь уже вошел, но находится на экране входа/регистрации
+        if (AuthService.IsAuthenticated && IsAuthScreen)
+        {
+            Navigation.NavigateTo("/schedule", replace: true);
+            return;
+        }
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
     }
 }

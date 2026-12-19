@@ -16,5 +16,10 @@ namespace PillSync.Client.Services
         {
             Token = null;
         }
+
+        public static void ClearToken()
+        {
+            Clear();
+        }
     }
 }

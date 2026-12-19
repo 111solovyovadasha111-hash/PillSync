@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.JSInterop;
@@ -9,10 +10,45 @@ public class AuthApiService
     private readonly HttpClient _http;
     private readonly IJSRuntime _js;
 
+    public bool IsAuthenticated { get; private set; }
+
     public AuthApiService(HttpClient http, IJSRuntime js)
     {
         _http = http;
         _js = js;
+    }
+
+    /// <summary>
+    /// Проверяет наличие токена в localStorage и восстанавливает сессию при F5.
+    /// </summary>
+    public async Task<bool> CheckAuthStatusAsync()
+    {
+        try
+        {
+            var token = await _js.InvokeAsync<string?>("localStorage.getItem", "authToken");
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                token = TokenStorage.Token;
+            }
+
+            IsAuthenticated = !string.IsNullOrWhiteSpace(token);
+
+            if (IsAuthenticated)
+            {
+                TokenStorage.SaveToken(token!);
+                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+            else
+            {
+                _http.DefaultRequestHeaders.Authorization = null;
+            }
+        }
+        catch
+        {
+            IsAuthenticated = false;
+        }
+
+        return IsAuthenticated;
     }
 
     // 1. Отправка кода подтверждения на почту
@@ -91,9 +127,27 @@ public class AuthApiService
         }
     }
 
+    // 4. Выход из аккаунта
+    public async Task LogoutAsync()
+    {
+        IsAuthenticated = false;
+        TokenStorage.ClearToken();
+        _http.DefaultRequestHeaders.Authorization = null;
+        try
+        {
+            await _js.InvokeVoidAsync("localStorage.removeItem", "authToken");
+        }
+        catch
+        {
+            // Игнорируем ошибки JS interop при размонтировании
+        }
+    }
+
     private async Task SaveTokenAsync(string token)
     {
+        IsAuthenticated = true;
         TokenStorage.SaveToken(token);
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         await _js.InvokeVoidAsync("localStorage.setItem", "authToken", token);
     }
 }

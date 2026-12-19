@@ -1,4 +1,5 @@
-﻿@page "/schedule"
+﻿@page "/"
+@page "/schedule"
 @inject PillSync.Client.Services.EventsApiService EventsApi
 @inject PillSync.Client.Services.MedicationApiService MedicationApi
 @inject IJSRuntime JS
@@ -297,11 +298,8 @@
         selectedCardKey = null;
         await SaveTakenCardsAsync();
 
-        // Отправляем отмену отметки на бэкенд в PostgreSQL
-        if (card.EventId > 0)
-        {
-            await EventsApi.MarkEventAsync(card.EventId, "Pending");
-        }
+        // Вызов MarkEventAsync убран, так как бэкенд не принимает "Pending".
+        // Состояние локально возвращено в "Ожидается" и очищено в localStorage.
     }
 
     private void TogglePlusMenu() => isPlusMenuOpen = !isPlusMenuOpen;
