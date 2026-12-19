@@ -51,7 +51,36 @@ public class AiPlannerApiService
         return null;
     }
 
-    // 2. ИИ-рекомендации по времени и приёму пищи (/api/ai/medications-intake)
+    // 2. Генерация оптимизированного расписания (/api/Planner/schedule-plan)
+    public async Task<SchedulePlanResponseDto?> GetSchedulePlanAsync(List<MedicationInputDto> medications, List<InteractionItemDto> interactions)
+    {
+        try
+        {
+            await EnsureAuthHeaderAsync();
+            var payload = new SchedulePlanRequestDto
+            {
+                Medications = medications,
+                Interactions = interactions
+            };
+
+            var response = await _http.PostAsJsonAsync("api/Planner/schedule-plan", payload);
+            if (response.IsSuccessStatusCode)
+            {
+                var content = await response.Content.ReadAsStringAsync();
+                return JsonSerializer.Deserialize<SchedulePlanResponseDto>(content, JsonOptions);
+            }
+
+            var err = await response.Content.ReadAsStringAsync();
+            Console.WriteLine($"[AiApi] Ошибка POST api/Planner/schedule-plan: {response.StatusCode} - {err}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AiApi] Ошибка GetSchedulePlan: {ex.Message}");
+        }
+        return null;
+    }
+
+    // 3. ИИ-рекомендации по времени и приёму пищи (/api/ai/medications-intake)
     public async Task<MedicationsIntakeResponseDto?> GetMedicationsIntakeAsync(List<int> medicationIds)
     {
         try
@@ -71,7 +100,7 @@ public class AiPlannerApiService
         return null;
     }
 
-    // 3. ИИ-проверка курса с продуктом / алкоголем (/api/ai/product-check)
+    // 4. ИИ-проверка курса с продуктом / алкоголем (/api/ai/product-check)
     public async Task<ProductCheckResponseDto?> CheckProductCompatibilityAsync(List<int> medicationIds, string product)
     {
         try
@@ -91,7 +120,7 @@ public class AiPlannerApiService
         return null;
     }
 
-    // 4. Проверка пары препаратов (сценарий добавления к курсу: /api/ai/test/pair)
+    // 5. Проверка пары препаратов (сценарий добавления к курсу: /api/ai/test/pair)
     public async Task<string?> CheckPairAsync(string drugAName, string drugBName)
     {
         try
@@ -117,7 +146,82 @@ public class AiPlannerApiService
     }
 }
 
-// DTO для /api/ai/interactions
+// ===== DTO ДЛЯ INTAKE PLANNER (/api/Planner/schedule-plan) =====
+
+public class SchedulePlanRequestDto
+{
+    [JsonPropertyName("medications")]
+    public List<MedicationInputDto> Medications { get; set; } = new();
+
+    [JsonPropertyName("interactions")]
+    public List<InteractionItemDto> Interactions { get; set; } = new();
+}
+
+public class SchedulePlanResponseDto
+{
+    [JsonPropertyName("doses")]
+    public List<PlanDoseDto> Doses { get; set; } = new();
+
+    [JsonPropertyName("asNeeded")]
+    public List<string> AsNeeded { get; set; } = new();
+
+    [JsonPropertyName("allConstraintsMet")]
+    public bool AllConstraintsMet { get; set; }
+}
+
+public class PlanDoseDto
+{
+    [JsonPropertyName("medication")]
+    public string Medication { get; set; } = "";
+
+    [JsonPropertyName("time")]
+    public string Time { get; set; } = "";
+
+    [JsonPropertyName("instruction")]
+    public string Instruction { get; set; } = "";
+}
+
+public class MedicationInputDto
+{
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = "";
+
+    [JsonPropertyName("activeIngredient")]
+    public string ActiveIngredient { get; set; } = "";
+
+    [JsonPropertyName("dose")]
+    public string Dose { get; set; } = "";
+
+    [JsonPropertyName("doseUnit")]
+    public string DoseUnit { get; set; } = "";
+
+    [JsonPropertyName("intake")]
+    public IntakeSettingsDto? Intake { get; set; }
+
+    [JsonPropertyName("releaseForm")]
+    public string ReleaseForm { get; set; } = "Unknown";
+}
+
+public class IntakeSettingsDto
+{
+    [JsonPropertyName("frequency")]
+    public string Frequency { get; set; } = "Daily";
+
+    [JsonPropertyName("interval")]
+    public int Interval { get; set; } = 1;
+
+    [JsonPropertyName("dosesPerDay")]
+    public int DosesPerDay { get; set; } = 1;
+
+    [JsonPropertyName("meal")]
+    public string Meal { get; set; } = "Unknown";
+
+    [JsonPropertyName("offsetMinutes")]
+    public int OffsetMinutes { get; set; } = 0;
+}
+
+// ===== DTO ДЛЯ /api/ai/interactions =====
+
 public class InteractionsResponseDto
 {
     public string Status { get; set; } = "";
@@ -128,15 +232,27 @@ public class InteractionsResponseDto
 
 public class InteractionItemDto
 {
+    [JsonPropertyName("drugA")]
     public string DrugA { get; set; } = "";
+
+    [JsonPropertyName("drugB")]
     public string DrugB { get; set; } = "";
+
+    [JsonPropertyName("severity")]
     public string Severity { get; set; } = "None";
+
+    [JsonPropertyName("description")]
     public string Description { get; set; } = "";
+
+    [JsonPropertyName("recommendation")]
     public string Recommendation { get; set; } = "";
+
+    [JsonPropertyName("source")]
     public string? Source { get; set; }
 }
 
-// DTO для /api/ai/medications-intake
+// ===== DTO ДЛЯ /api/ai/medications-intake =====
+
 public class MedicationsIntakeResponseDto
 {
     public List<MedicationIntakeItemDto> Medications { get; set; } = new();
@@ -151,7 +267,8 @@ public class MedicationIntakeItemDto
     public string? Recommendation { get; set; }
 }
 
-// DTO для /api/ai/product-check
+// ===== DTO ДЛЯ /api/ai/product-check =====
+
 public class ProductCheckResponseDto
 {
     public string Verdict { get; set; } = "Unknown";
