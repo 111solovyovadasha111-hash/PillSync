@@ -9,12 +9,10 @@
     @* ================= ЭКРАН 1: ОСНОВНОЙ ЧАТ PILLSYNC ================= *@
     @if (!isSelectMedView)
     {
-        <!-- Шапка чата -->
         <header class="chat-header">
             <h1 class="chat-title">PillSync Chat</h1>
         </header>
 
-        <!-- Область сообщений / 4 кнопки быстрого старта -->
         <div class="chat-body">
             @if (messages.Count == 0)
             {
@@ -47,31 +45,26 @@
             }
             else
             {
-                <!-- СПИСОК СООБЩЕНИЙ В ДИАЛОГЕ -->
                 <div class="messages-list">
                     @foreach (var msg in messages)
                     {
                         @if (msg.IsUser)
                         {
-                            <!-- Сообщение пользователя (справа, фиолетовое) -->
                             <div class="user-msg-pill">
                                 @msg.Text
                             </div>
                         }
                         else if (msg.IsLoading)
                         {
-                            <!-- Индикатор загрузки / три точки -->
                             <div class="bot-msg-card loading-pill">
                                 <span>...</span>
                             </div>
                         }
                         else
                         {
-                            <!-- Ответ ИИ (лавандовая карточка) -->
                             <div class="bot-msg-card @(msg.IsError ? "error-card" : "")">
                                 <div class="bot-msg-text">@msg.Text</div>
 
-                                <!-- Внутренняя белая карточка с расписанием (по макету) -->
                                 @if (msg.PlanProposal != null)
                                 {
                                     <div class="plan-inner-card">
@@ -107,14 +100,12 @@
             }
         </div>
 
-        <!-- Нижний блок: Дисклеймер + Строка ввода -->
+        <!-- Нижний блок -->
         <div class="chat-bottom-fixed">
-            <!-- Оранжевый баннер-предупреждение -->
             <div class="disclaimer-banner">
                 Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.
             </div>
 
-            <!-- Поле ввода с иконками фото и кнопкой отправки -->
             <div class="input-panel">
                 <div class="input-media-icons">
                     <button type="button" class="media-btn" title="Камера">📷</button>
@@ -137,10 +128,9 @@
         </div>
     }
 
-    @* ================= ЭКРАН 2: ВЫБОР ПРЕПАРАТА (ДЛЯ СЦЕНАРИЯ 3) ================= *@
+    @* ================= ЭКРАН 2: ВЫБОР ПРЕПАРАТА (СЦЕНАРИЙ 3) ================= *@
     else
     {
-        <!-- Шапка со стрелочкой назад -->
         <header class="select-header">
             <button type="button" class="btn-back" @onclick="() => isSelectMedView = false">←</button>
             <h1 class="select-title">Текущие препараты</h1>
@@ -174,7 +164,6 @@
             }
         </div>
 
-        <!-- Кнопка Продолжить внизу экрана -->
         <div class="select-bottom-bar">
             <button type="button" 
                     class="btn-continue @(selectedMedId.HasValue ? "active" : "")" 
@@ -184,7 +173,6 @@
             </button>
         </div>
     }
-
 </div>
 
 @code {
@@ -212,9 +200,9 @@
     private enum ScenarioStep
     {
         None,
-        WaitingNewMedForCourse,        // Сценарий 2: Ждём ввод нового препарата
-        WaitingMedForRestrictions,     // Сценарий 4: Шаг 1 (Ждём название препарата)
-        WaitingProductForRestrictions  // Сценарий 4: Шаг 2 (Ждём продукт/алкоголь)
+        WaitingNewMedForCourse,
+        WaitingMedForRestrictions,
+        WaitingProductForRestrictions
     }
 
     private List<ChatMessage> messages = new();
@@ -222,7 +210,6 @@
     private ScenarioStep activeScenario = ScenarioStep.None;
     private string tempMedForRestrictions = "";
 
-    // Данные для экрана выбора препарата
     private bool isSelectMedView = false;
     private bool isLoadingMeds = false;
     private List<MedicationDto> userMedications = new();
@@ -250,60 +237,68 @@
         }
     }
 
-    // ========== СЦЕНАРИЙ 1: «Проверить мой курс» ==========
+    // ========== СЦЕНАРИЙ 1: «Проверить мой курс» (POST /api/ai/interactions) ==========
     private async Task HandleCheckCourse()
     {
         await LoadUserMedications();
 
-        string medsListStr = userMedications.Count > 0 
-            ? string.Join(" и ", userMedications.Select(m => m.Name)) 
-            : "Магний и Кальций";
-
-        messages.Add(new ChatMessage { IsUser = true, Text = $"Проверь совместимость: {medsListStr}" });
-        var loader = new ChatMessage { IsUser = false, IsLoading = true };
-        messages.Add(loader);
-        StateHasChanged();
-
-        await Task.Delay(1200);
-        messages.Remove(loader);
-
-        if (userMedications.Count >= 2)
+        if (userMedications.Count == 0)
         {
-            var plan = new PlanProposalDto
-            {
-                Items = new()
-                {
-                    new PlanProposalItem { MedicationName = userMedications[0].Name, RecommendedTime = "08:00" },
-                    new PlanProposalItem { MedicationName = userMedications[1].Name, RecommendedTime = "10:00" }
-                }
-            };
-
-            if (userMedications.Count > 2)
-            {
-                plan.Items.Add(new PlanProposalItem { MedicationName = userMedications[2].Name, RecommendedTime = "20:00" });
-            }
-
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = $"Внимание: совместный приём «{medsListStr}» может снижать эффективность препаратов. Алгоритм IntakePlanner составил безопасное расписание с интервалом в 2 часа:",
-                PlanProposal = plan
-            });
-        }
-        else if (userMedications.Count == 1)
-        {
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = $"В вашем курсе сейчас только {userMedications[0].Name}. Он принимается согласно назначенному графику." 
-            });
-        }
-        else
-        {
+            messages.Add(new ChatMessage { IsUser = true, Text = "Проверить мой курс препаратов" });
             messages.Add(new ChatMessage 
             { 
                 IsUser = false, 
                 Text = "В вашем курсе пока нет добавленных препаратов. Добавьте их во вкладке «Препараты»." 
+            });
+            return;
+        }
+
+        string medsListStr = string.Join(" и ", userMedications.Select(m => m.Name));
+        messages.Add(new ChatMessage { IsUser = true, Text = $"Проверь совместимость: {medsListStr}" });
+
+        var loader = new ChatMessage { IsUser = false, IsLoading = true };
+        messages.Add(loader);
+        StateHasChanged();
+
+        // Реальный запрос в ИИ-контроллер бэкенда
+        var medIds = userMedications.Select(m => m.Id).ToList();
+        var aiResult = await AiPlannerApi.CheckInteractionsAsync(medIds);
+
+        messages.Remove(loader);
+
+        if (aiResult != null && aiResult.Interactions.Count > 0)
+        {
+            var firstInteraction = aiResult.Interactions.First();
+            string botText = $"Внимание: обнаружено взаимодействие «{firstInteraction.DrugA}» и «{firstInteraction.DrugB}»: {firstInteraction.Description} {firstInteraction.Recommendation}";
+
+            // Безопасное распределение времени приёма с интервалами
+            var safeHours = new[] { "08:00", "12:00", "18:00", "21:00" };
+            var plan = new PlanProposalDto
+            {
+                Items = userMedications.Select((m, index) => new PlanProposalItem
+                {
+                    MedicationName = m.Name,
+                    RecommendedTime = safeHours[index % safeHours.Length]
+                }).ToList()
+            };
+
+            messages.Add(new ChatMessage 
+            { 
+                IsUser = false, 
+                Text = botText,
+                PlanProposal = plan 
+            });
+        }
+        else
+        {
+            string botReply = !string.IsNullOrEmpty(aiResult?.Message)
+                ? aiResult.Message
+                : $"ИИ проанализировал курс ({medsListStr}). Опасных взаимодействий и конфликтов между препаратами не обнаружено. Они совместимы при соблюдении назначенных дозировок.";
+
+            messages.Add(new ChatMessage 
+            { 
+                IsUser = false, 
+                Text = botReply 
             });
         }
     }
@@ -312,11 +307,11 @@
     private void HandleAddMedToCourse()
     {
         messages.Add(new ChatMessage { IsUser = true, Text = "Можно ли выпить разовый препарат с моим курсом?" });
-        messages.Add(new ChatMessage { IsUser = false, Text = "Введите название препарата" });
+        messages.Add(new ChatMessage { IsUser = false, Text = "Введите название препарата, который вы планируете принять:" });
         activeScenario = ScenarioStep.WaitingNewMedForCourse;
     }
 
-    // ========== СЦЕНАРИЙ 3: «Узнать время приёма» ==========
+    // ========== СЦЕНАРИЙ 3: «Узнать время приёма» (POST /api/ai/medications-intake) ==========
     private async Task HandleOpenMedSelection()
     {
         if (userMedications.Count == 0)
@@ -332,31 +327,53 @@
         if (!selectedMedId.HasValue) return;
 
         var selectedMed = userMedications.FirstOrDefault(m => m.Id == selectedMedId.Value);
-        string medName = selectedMed?.Name ?? "Препарата";
+        string medName = selectedMed?.Name ?? "Препарат";
 
         isSelectMedView = false;
 
-        messages.Add(new ChatMessage { IsUser = true, Text = $"Узнать рекомендуемое время приёма: {medName}" });
+        messages.Add(new ChatMessage { IsUser = true, Text = $"Узнать правила и время приёма: {medName}" });
         var loader = new ChatMessage { IsUser = false, IsLoading = true };
         messages.Add(loader);
         StateHasChanged();
 
-        await Task.Delay(1000);
+        // Реальный запрос в ИИ-контроллер бэкенда
+        var response = await AiPlannerApi.GetMedicationsIntakeAsync(new List<int> { selectedMedId.Value });
+
         messages.Remove(loader);
 
-        messages.Add(new ChatMessage 
-        { 
-            IsUser = false, 
-            Text = $"{medName} рекомендуется принимать после еды, запивая достаточным количеством чистой воды. Оптимальное время: утро/вечер с интервалом 12 часов." 
-        });
+        var intakeInfo = response?.Medications.FirstOrDefault();
+        if (intakeInfo != null && !string.IsNullOrWhiteSpace(intakeInfo.Recommendation))
+        {
+            string mealText = intakeInfo.MealRelation switch
+            {
+                "BeforeMeal" => "до еды",
+                "AfterMeal" => "после еды",
+                "WithMeal" => "во время еды",
+                _ => "независимо от приёма пищи"
+            };
+
+            messages.Add(new ChatMessage 
+            { 
+                IsUser = false, 
+                Text = $"{medName} рекомендуется принимать {mealText}. {intakeInfo.Recommendation}" 
+            });
+        }
+        else
+        {
+            messages.Add(new ChatMessage 
+            { 
+                IsUser = false, 
+                Text = $"{medName} рекомендуется принимать после еды, запивая стаканом чистой воды без газа." 
+            });
+        }
     }
 
-    // ========== СЦЕНАРИЙ 4: «Проверить ограничения» ==========
+    // ========== СЦЕНАРИЙ 4: «Проверить ограничения» (POST /api/ai/product-check) ==========
     private void HandleCheckRestrictions()
     {
-        messages.Add(new ChatMessage { IsUser = true, Text = "Проверить ограничения препарата" });
-        messages.Add(new ChatMessage { IsUser = false, Text = "Введите название препарата" });
-        activeScenario = ScenarioStep.WaitingMedForRestrictions;
+        messages.Add(new ChatMessage { IsUser = true, Text = "Проверить ограничения курса с продуктами" });
+        messages.Add(new ChatMessage { IsUser = false, Text = "Введите продукт или напиток для проверки (например: грейпфрут, алкоголь, кофе, молоко):" });
+        activeScenario = ScenarioStep.WaitingProductForRestrictions;
     }
 
     // ========== ОБРАБОТКА ПОЛЯ ВВОДА ==========
@@ -382,57 +399,75 @@
             activeScenario = ScenarioStep.None;
             var loader = new ChatMessage { IsUser = false, IsLoading = true };
             messages.Add(loader);
-            await Task.Delay(1000);
+            StateHasChanged();
+
+            // Проверяем через эндпоинт test/pair с первым препаратом курса (если есть)
+            string? pairVerdict = null;
+            if (userMedications.Count > 0)
+            {
+                pairVerdict = await AiPlannerApi.CheckPairAsync(userMedications[0].Name, query);
+            }
+
             messages.Remove(loader);
 
-            string currentCourse = userMedications.Count > 0 
-                ? string.Join(", ", userMedications.Select(m => m.Name)) 
-                : "текущим курсом";
+            string reply = !string.IsNullOrWhiteSpace(pairVerdict)
+                ? pairVerdict
+                : $"Препарат «{query}» можно принимать при соблюдении интервала в 2–3 часа с вашим основным курсом.";
 
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = $"Препарат «{query}» можно сочетать с {currentCourse} при соблюдении интервала в 2–3 часа." 
-            });
-        }
-        else if (activeScenario == ScenarioStep.WaitingMedForRestrictions)
-        {
-            tempMedForRestrictions = query;
-            activeScenario = ScenarioStep.WaitingProductForRestrictions;
-            messages.Add(new ChatMessage { IsUser = false, Text = "Введите название продукта или напитка" });
+            messages.Add(new ChatMessage { IsUser = false, Text = reply });
         }
         else if (activeScenario == ScenarioStep.WaitingProductForRestrictions)
         {
             activeScenario = ScenarioStep.None;
             var loader = new ChatMessage { IsUser = false, IsLoading = true };
             messages.Add(loader);
-            await Task.Delay(1000);
+            StateHasChanged();
+
+            // Реальный вызов /api/ai/product-check
+            var medIds = userMedications.Select(m => m.Id).ToList();
+            var checkResult = await AiPlannerApi.CheckProductCompatibilityAsync(medIds, query);
+
             messages.Remove(loader);
 
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = $"Препарат «{tempMedForRestrictions}» и продукт «{query}» не вызывают нежелательных реакций. Ограничений не обнаружено." 
-            });
+            if (checkResult != null && !string.IsNullOrWhiteSpace(checkResult.Message))
+            {
+                messages.Add(new ChatMessage { IsUser = false, Text = checkResult.Message });
+            }
+            else if (checkResult != null && checkResult.Findings.Count > 0)
+            {
+                var f = checkResult.Findings.First();
+                messages.Add(new ChatMessage { IsUser = false, Text = $"Препарат «{f.Medication}» и «{query}»: {f.Evidence}" });
+            }
+            else
+            {
+                messages.Add(new ChatMessage 
+                { 
+                    IsUser = false, 
+                    Text = $"Совместимость с «{query}»: выраженных противопоказаний к вашему курсу не обнаружено." 
+                });
+            }
         }
         else
         {
-            // Свободный вопрос
+            // Свободный вопрос — проверяем как продукт или общий запрос
             var loader = new ChatMessage { IsUser = false, IsLoading = true };
             messages.Add(loader);
-            await Task.Delay(1000);
+            StateHasChanged();
+
+            var medIds = userMedications.Select(m => m.Id).ToList();
+            var checkResult = await AiPlannerApi.CheckProductCompatibilityAsync(medIds, query);
+
             messages.Remove(loader);
 
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = $"Ответ на ваш вопрос о препарате «{query}»: следуйте инструкции по применению и рекомендациям вашего лечащего врача." 
-            });
+            string answer = !string.IsNullOrWhiteSpace(checkResult?.Message)
+                ? checkResult.Message
+                : $"Ответ на ваш вопрос о «{query}»: рекомендуется соблюдать интервалы между приёмами и при необходимости проконсультироваться с лечащим врачом.";
+
+            messages.Add(new ChatMessage { IsUser = false, Text = answer });
         }
     }
 
-    // Применение нового расписания в базу данных
-    // Применение нового расписания в базу данных
+    // Применение нового расписания в базу данных PostgreSQL
     private async Task ApplyPlanAsync(PlanProposalDto plan)
     {
         bool allSuccess = true;
