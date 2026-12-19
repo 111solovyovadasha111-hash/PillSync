@@ -1,12 +1,11 @@
 @page "/ai-check"
+@using System.Text.RegularExpressions
+@using Microsoft.AspNetCore.Components.Web
+@using PillSync.Client.Services
 @inject PillSync.Client.Services.MedicationApiService MedicationApi
 @inject PillSync.Client.Services.AiPlannerApiService AiPlannerApi
-@using PillSync.Client.Services
-@inject NavigationManager Navigation
 
 <div class="chat-page-wrapper">
-
-    @* ================= ЭКРАН 1: ОСНОВНОЙ ЧАТ PILLSYNC ================= *@
     @if (!isSelectMedView)
     {
         <header class="chat-header">
@@ -14,84 +13,48 @@
         </header>
 
         <div class="chat-body">
-            @if (messages.Count == 0)
-            {
-                <!-- 4 КНОПКИ БЫСТРОГО СТАРТА ПО МАКЕТУ FIGMA -->
-                <div class="quick-prompts-container">
-                    <!-- 1. Проверить мой курс -->
-                    <button type="button" class="prompt-box" @onclick="HandleCheckCourse">
-                        <span class="prompt-title">Проверить мой курс</span>
-                        <span class="prompt-subtitle">Анализ совместимости всех добавленных препаратов</span>
-                    </button>
+            <div class="quick-prompts-container">
+                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="() => RunBusyAsync(HandleCheckCourse)">
+                    <span class="prompt-title">Проверить мой курс</span>
+                    <span class="prompt-subtitle">Совместимость всех препаратов курса</span>
+                </button>
 
-                    <!-- 2. Добавить препарат к курсу -->
-                    <button type="button" class="prompt-box" @onclick="HandleAddMedToCourse">
-                        <span class="prompt-title">Добавить препарат к курсу</span>
-                        <span class="prompt-subtitle">Можно ли выпить разовый препарат с моим курсом</span>
-                    </button>
+                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="HandleAddMedToCourse">
+                    <span class="prompt-title">Добавить препарат к курсу</span>
+                    <span class="prompt-subtitle">Можно ли выпить разовый препарат с моим курсом</span>
+                </button>
 
-                    <!-- 3. Узнать время приёма -->
-                    <button type="button" class="prompt-box" @onclick="HandleOpenMedSelection">
-                        <span class="prompt-title">Узнать время приёма</span>
-                        <span class="prompt-subtitle">Натощак, с едой или после: правильные интервалы</span>
-                    </button>
+                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="HandleOpenMedSelection">
+                    <span class="prompt-title">Узнать время приёма</span>
+                    <span class="prompt-subtitle">Натощак, с едой или после: правильные интервалы</span>
+                </button>
 
-                    <!-- 4. Проверить ограничения -->
-                    <button type="button" class="prompt-box" @onclick="HandleCheckRestrictions">
-                        <span class="prompt-title">Проверить ограничения</span>
-                        <span class="prompt-subtitle">Совместимость с алкоголем, курением и особой пищей</span>
-                    </button>
-                </div>
-            }
-            else
+                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="() => RunBusyAsync(HandleCheckRestrictions)">
+                    <span class="prompt-title">Проверить ограничения</span>
+                    <span class="prompt-subtitle">Совместимость с алкоголем, кофе, молоком и другими продуктами</span>
+                </button>
+            </div>
+
+            @if (messages.Count > 0)
             {
                 <div class="messages-list">
                     @foreach (var msg in messages)
                     {
-                        @if (msg.IsUser)
+                        if (msg.IsUser)
                         {
-                            <div class="user-msg-pill">
-                                @msg.Text
-                            </div>
+                            <div class="user-msg-pill">@msg.Text</div>
                         }
                         else if (msg.IsLoading)
                         {
-                            <div class="bot-msg-card loading-pill">
-                                <span>...</span>
-                            </div>
+                            <div class="bot-msg-card loading-pill"><span>...</span></div>
                         }
                         else
                         {
                             <div class="bot-msg-card @(msg.IsError ? "error-card" : "")">
                                 <div class="bot-msg-text">@msg.Text</div>
-
-                                @if (msg.PlanProposal != null)
+                                @foreach (var line in msg.Details)
                                 {
-                                    <div class="plan-inner-card">
-                                        <div class="plan-items-list">
-                                            @foreach (var item in msg.PlanProposal.Items)
-                                            {
-                                                <div class="plan-item-row">
-                                                    <span class="plan-icon">⏰</span>
-                                                    <span class="plan-time">@item.RecommendedTime</span>
-                                                    <span class="plan-name">@item.MedicationName</span>
-                                                </div>
-                                            }
-                                        </div>
-
-                                        @if (!msg.PlanProposal.IsApplied)
-                                        {
-                                            <button type="button" class="btn-apply-plan" @onclick="() => ApplyPlanAsync(msg.PlanProposal)">
-                                                Применить новое расписание
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <div class="plan-applied-badge">
-                                                <span class="check-icon">✓</span> Расписание обновлено!
-                                            </div>
-                                        }
-                                    </div>
+                                    <div class="bot-msg-detail">@line</div>
                                 }
                             </div>
                         }
@@ -100,39 +63,34 @@
             }
         </div>
 
-        <!-- Нижний блок -->
         <div class="chat-bottom-fixed">
             <div class="disclaimer-banner">
                 Информация носит справочный характер и не является медицинской рекомендацией. Проконсультируйтесь с врачом.
             </div>
-
             <div class="input-panel">
                 <div class="input-media-icons">
-                    <button type="button" class="media-btn" title="Камера">📷</button>
-                    <button type="button" class="media-btn" title="Галерея">🖼️</button>
+                    <button type="button" class="media-btn" title="Камера (недоступно)" disabled>📷</button>
+                    <button type="button" class="media-btn" title="Галерея (недоступно)" disabled>🖼</button>
                 </div>
-
-                <input type="text" 
-                       class="chat-text-input" 
-                       placeholder="Что бы вы хотели спросить?" 
-                       @bind="inputQuery" 
-                       @bind:event="oninput" 
+                <input type="text"
+                       class="chat-text-input"
+                       placeholder="Что бы вы хотели спросить?"
+                       @bind="inputQuery"
+                       @bind:event="oninput"
                        @onkeyup="HandleKeyUp" />
-
-                <button type="button" 
-                        class="btn-send @(!string.IsNullOrWhiteSpace(inputQuery) ? "active" : "")" 
-                        @onclick="SubmitInputQuery">
+                <button type="button"
+                        class="btn-send @(CanSend ? "active" : "")"
+                        disabled="@isBusy"
+                        @onclick="() => RunBusyAsync(SubmitInputQuery)">
                     ↑
                 </button>
             </div>
         </div>
     }
-
-    @* ================= ЭКРАН 2: ВЫБОР ПРЕПАРАТА (СЦЕНАРИЙ 3) ================= *@
     else
     {
         <header class="select-header">
-            <button type="button" class="btn-back" @onclick="() => isSelectMedView = false">←</button>
+            <button type="button" class="btn-back" @onclick="BackToChat">←</button>
             <h1 class="select-title">Текущие препараты</h1>
         </header>
 
@@ -141,9 +99,13 @@
             {
                 <div class="empty-state">Загрузка препаратов...</div>
             }
+            else if (medsLoadFailed)
+            {
+                <div class="empty-state error-text">@MedsLoadError</div>
+            }
             else if (userMedications.Count == 0)
             {
-                <div class="empty-state">Пока препаратов нет</div>
+                <div class="empty-state">В курсе пока нет препаратов</div>
             }
             else
             {
@@ -151,7 +113,7 @@
                     @foreach (var med in userMedications)
                     {
                         bool isSelected = selectedMedId == med.Id;
-                        <div class="med-select-item @(isSelected ? "selected" : "")" 
+                        <div class="med-select-item @(isSelected ? "selected" : "")"
                              @onclick="() => selectedMedId = med.Id">
                             <span class="med-item-name">@med.Name</span>
                             <span class="med-item-sub">
@@ -165,10 +127,10 @@
         </div>
 
         <div class="select-bottom-bar">
-            <button type="button" 
-                    class="btn-continue @(selectedMedId.HasValue ? "active" : "")" 
-                    disabled="@(!selectedMedId.HasValue)"
-                    @onclick="ConfirmMedSelection">
+            <button type="button"
+                    class="btn-continue @(selectedMedId.HasValue ? "active" : "")"
+                    disabled="@(!selectedMedId.HasValue || isBusy)"
+                    @onclick="() => RunBusyAsync(ConfirmMedSelection)">
                 Продолжить
             </button>
         </div>
@@ -176,60 +138,54 @@
 </div>
 
 @code {
-    private class ChatMessage
+    private const int MaxMedications = 6;
+    private const string MedsLoadError = "Не удалось загрузить препараты курса. Попробуйте позже.";
+    private const string CheckFailedText = "Не удалось выполнить проверку. Попробуйте позже.";
+    private const string IntakeFallbackText = "Условия приёма для этого препарата не получены. Уточните у фармацевта.";
+    private const string ProductHint = "Введите продукт или напиток для проверки (например: грейпфрут, алкоголь, кофе, молоко):";
+    private const string ProductFormatError = "Введите название продукта: от 2 до 100 символов, буквы, цифры, пробелы и знаки - , . ( ).";
+    private static readonly Regex ProductRegex = new(@"^[\p{L}\p{N} \-,.()]{2,100}$", RegexOptions.Compiled);
+
+    private sealed class ChatMessage
     {
         public bool IsUser { get; set; }
-        public string Text { get; set; } = "";
         public bool IsLoading { get; set; }
         public bool IsError { get; set; }
-        public PlanProposalDto? PlanProposal { get; set; }
+        public string Text { get; set; } = "";
+        public List<string> Details { get; set; } = new();
     }
 
-    public class PlanProposalDto
-    {
-        public List<PlanProposalItem> Items { get; set; } = new();
-        public bool IsApplied { get; set; }
-    }
-
-    public class PlanProposalItem
-    {
-        public string MedicationName { get; set; } = "";
-        public string RecommendedTime { get; set; } = "";
-    }
-
-    private enum ScenarioStep
-    {
-        None,
-        WaitingNewMedForCourse,
-        WaitingMedForRestrictions,
-        WaitingProductForRestrictions
-    }
-
-    private List<ChatMessage> messages = new();
-    private string inputQuery = "";
-    private ScenarioStep activeScenario = ScenarioStep.None;
-    private string tempMedForRestrictions = "";
-
-    private bool isSelectMedView = false;
-    private bool isLoadingMeds = false;
+    private readonly List<ChatMessage> messages = new();
     private List<MedicationDto> userMedications = new();
-    private int? selectedMedId = null;
+    private string inputQuery = "";
+    private bool isSelectMedView;
+    private bool isLoadingMeds;
+    private bool medsLoadFailed;
+    private bool isBusy;
+    private bool waitingForProduct;
+    private int? selectedMedId;
+
+    private bool CanSend => !isBusy && !string.IsNullOrWhiteSpace(inputQuery);
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadUserMedications();
+        await LoadUserMedicationsAsync();
     }
 
-    private async Task LoadUserMedications()
+    // ========== Загрузка препаратов курса ==========
+
+    private async Task LoadUserMedicationsAsync()
     {
+        isLoadingMeds = true;
         try
         {
-            isLoadingMeds = true;
-            userMedications = await MedicationApi.GetMedicationsAsync();
+            userMedications = await MedicationApi.GetMedicationsAsync() ?? new List<MedicationDto>();
+            medsLoadFailed = false;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"Ошибка загрузки препаратов: {ex.Message}");
+            userMedications = new List<MedicationDto>();
+            medsLoadFailed = true;
         }
         finally
         {
@@ -237,267 +193,297 @@
         }
     }
 
-    // ========== СЦЕНАРИЙ 1: «Проверить мой курс» (POST /api/ai/interactions) ==========
-    private async Task HandleCheckCourse()
+    // Возвращает текст ошибки, если курс нельзя использовать для проверки
+    private string? CourseError()
     {
-        await LoadUserMedications();
+        if (medsLoadFailed)
+            return MedsLoadError;
 
         if (userMedications.Count == 0)
+            return "В курсе пока нет препаратов. Добавьте их во вкладке «Препараты».";
+
+        if (userMedications.Count > MaxMedications)
+            return $"За один раз можно проверить не больше {MaxMedications} препаратов. Уберите лишние из курса.";
+
+        return null;
+    }
+
+    // ========== Служебные методы ==========
+
+    private void AddUser(string text) =>
+        messages.Add(new ChatMessage { IsUser = true, Text = text });
+
+    private void AddBot(string text, bool isError = false, List<string>? details = null) =>
+        messages.Add(new ChatMessage { Text = text, IsError = isError, Details = details ?? new List<string>() });
+
+    // Блокирует повторную отправку, пока выполняется предыдущий сценарий
+    private async Task RunBusyAsync(Func<Task> action)
+    {
+        if (isBusy) return;
+
+        isBusy = true;
+        StateHasChanged();
+        try
         {
-            messages.Add(new ChatMessage { IsUser = true, Text = "Проверить мой курс препаратов" });
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = "В вашем курсе пока нет добавленных препаратов. Добавьте их во вкладке «Препараты»." 
-            });
-            return;
+            await action();
         }
+        finally
+        {
+            isBusy = false;
+        }
+    }
 
-        string medsListStr = string.Join(" и ", userMedications.Select(m => m.Name));
-        messages.Add(new ChatMessage { IsUser = true, Text = $"Проверь совместимость: {medsListStr}" });
-
-        var loader = new ChatMessage { IsUser = false, IsLoading = true };
+    // Показывает индикатор загрузки, при любой ошибке возвращает null
+    private async Task<T?> RequestWithLoaderAsync<T>(Func<Task<T?>> request) where T : class
+    {
+        var loader = new ChatMessage { IsLoading = true };
         messages.Add(loader);
         StateHasChanged();
 
-        // Реальный запрос в ИИ-контроллер бэкенда
-        var medIds = userMedications.Select(m => m.Id).ToList();
-        var aiResult = await AiPlannerApi.CheckInteractionsAsync(medIds);
-
-        messages.Remove(loader);
-
-        if (aiResult != null && aiResult.Interactions.Count > 0)
+        try
         {
-            var firstInteraction = aiResult.Interactions.First();
-            string botText = $"Внимание: обнаружено взаимодействие «{firstInteraction.DrugA}» и «{firstInteraction.DrugB}»: {firstInteraction.Description} {firstInteraction.Recommendation}";
+            return await request();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+        finally
+        {
+            messages.Remove(loader);
+        }
+    }
 
-            // Безопасное распределение времени приёма с интервалами
-            var safeHours = new[] { "08:00", "12:00", "18:00", "21:00" };
-            var plan = new PlanProposalDto
+    private void BackToChat() => isSelectMedView = false;
+
+    // ========== СЦЕНАРИЙ 1: Проверить мой курс (POST api/ai/interactions) ==========
+
+    private async Task HandleCheckCourse()
+    {
+        AddUser("Проверить мой курс");
+        await LoadUserMedicationsAsync();
+
+        var error = CourseError();
+        if (error != null)
+        {
+            AddBot(error, isError: medsLoadFailed);
+            return;
+        }
+
+        if (userMedications.Count < 2)
+        {
+            AddBot("Для проверки совместимости нужно минимум два препарата в курсе.");
+            return;
+        }
+
+        var medIds = userMedications.Select(m => m.Id).ToList();
+        var result = await RequestWithLoaderAsync(() => AiPlannerApi.CheckInteractionsAsync(medIds));
+
+        if (result is null)
+        {
+            AddBot(CheckFailedText, isError: true);
+            return;
+        }
+
+        AddInteractionsReply(result);
+    }
+
+    private void AddInteractionsReply(InteractionsResponseDto result)
+    {
+        bool incomplete = string.Equals(result.Status, "InsufficientData", StringComparison.Ordinal);
+        var details = new List<string>();
+        string text;
+
+        if (result.Interactions.Count > 0)
+        {
+            text = incomplete
+                ? "Найдены предупреждения. Часть пар препаратов не удалось оценить, поэтому проверка неполная."
+                : "Найдены взаимодействия между препаратами:";
+
+            foreach (var item in result.Interactions)
             {
-                Items = userMedications.Select((m, index) => new PlanProposalItem
-                {
-                    MedicationName = m.Name,
-                    RecommendedTime = safeHours[index % safeHours.Length]
-                }).ToList()
-            };
+                details.Add($"«{item.DrugA}» и «{item.DrugB}»: {SeverityText(item.Severity)}. {item.Description} {item.Recommendation}".Trim());
 
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = botText,
-                PlanProposal = plan 
-            });
+                if (!string.IsNullOrWhiteSpace(item.Source))
+                    details.Add($"Источник: {item.Source}");
+            }
+        }
+        else if (incomplete)
+        {
+            text = "Не все пары препаратов удалось проверить, поэтому гарантировать отсутствие взаимодействий нельзя. Проконсультируйтесь с врачом или фармацевтом.";
         }
         else
         {
-            string botReply = !string.IsNullOrEmpty(aiResult?.Message)
-                ? aiResult.Message
-                : $"ИИ проанализировал курс ({medsListStr}). Опасных взаимодействий и конфликтов между препаратами не обнаружено. Они совместимы при соблюдении назначенных дозировок.";
-
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = botReply 
-            });
+            text = "В доступных источниках взаимодействий между препаратами курса не найдено. Это не означает, что сочетание безопасно при любых условиях.";
         }
+
+        if (!string.IsNullOrWhiteSpace(result.Message))
+            details.Add(result.Message);
+
+        AddBot(text, details: details);
     }
 
-    // ========== СЦЕНАРИЙ 2: «Добавить препарат к курсу» ==========
+    private static string SeverityText(string severity) => severity switch
+    {
+        "Major" => "серьёзный риск",
+        "Moderate" => "требует осторожности",
+        _ => "степень риска не определена"
+    };
+
+    // ========== СЦЕНАРИЙ 2: Добавить препарат к курсу ==========
+
     private void HandleAddMedToCourse()
     {
-        messages.Add(new ChatMessage { IsUser = true, Text = "Можно ли выпить разовый препарат с моим курсом?" });
-        messages.Add(new ChatMessage { IsUser = false, Text = "Введите название препарата, который вы планируете принять:" });
-        activeScenario = ScenarioStep.WaitingNewMedForCourse;
+        AddUser("Можно ли выпить разовый препарат с моим курсом?");
+        AddBot("Проверка нового препарата по названию пока недоступна. Сейчас можно проверить только препараты, которые уже добавлены в курс: нажмите «Проверить мой курс».");
     }
 
-    // ========== СЦЕНАРИЙ 3: «Узнать время приёма» (POST /api/ai/medications-intake) ==========
+    // ========== СЦЕНАРИЙ 3: Узнать время приёма (POST api/ai/medications-intake) ==========
+
     private async Task HandleOpenMedSelection()
     {
-        if (userMedications.Count == 0)
-        {
-            await LoadUserMedications();
-        }
         selectedMedId = null;
         isSelectMedView = true;
+        isLoadingMeds = true;
+        StateHasChanged();
+
+        await LoadUserMedicationsAsync();
     }
 
     private async Task ConfirmMedSelection()
     {
-        if (!selectedMedId.HasValue) return;
+        if (selectedMedId is not int medId) return;
 
-        var selectedMed = userMedications.FirstOrDefault(m => m.Id == selectedMedId.Value);
-        string medName = selectedMed?.Name ?? "Препарат";
+        var med = userMedications.FirstOrDefault(m => m.Id == medId);
+        if (med is null) return;
 
         isSelectMedView = false;
+        AddUser($"Узнать правила и время приёма: {med.Name}");
 
-        messages.Add(new ChatMessage { IsUser = true, Text = $"Узнать правила и время приёма: {medName}" });
-        var loader = new ChatMessage { IsUser = false, IsLoading = true };
-        messages.Add(loader);
-        StateHasChanged();
+        var response = await RequestWithLoaderAsync(() => AiPlannerApi.GetMedicationsIntakeAsync(new List<int> { medId }));
 
-        // Реальный запрос в ИИ-контроллер бэкенда
-        var response = await AiPlannerApi.GetMedicationsIntakeAsync(new List<int> { selectedMedId.Value });
-
-        messages.Remove(loader);
-
-        var intakeInfo = response?.Medications.FirstOrDefault();
-        if (intakeInfo != null && !string.IsNullOrWhiteSpace(intakeInfo.Recommendation))
+        if (response is null)
         {
-            string mealText = intakeInfo.MealRelation switch
-            {
-                "BeforeMeal" => "до еды",
-                "AfterMeal" => "после еды",
-                "WithMeal" => "во время еды",
-                _ => "независимо от приёма пищи"
-            };
+            AddBot(CheckFailedText, isError: true);
+            return;
+        }
 
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = $"{medName} рекомендуется принимать {mealText}. {intakeInfo.Recommendation}" 
-            });
-        }
-        else
+        var info = response.Medications.FirstOrDefault(m => m.MedicationId == medId);
+
+        if (info is null || string.IsNullOrWhiteSpace(info.Recommendation))
         {
-            messages.Add(new ChatMessage 
-            { 
-                IsUser = false, 
-                Text = $"{medName} рекомендуется принимать после еды, запивая стаканом чистой воды без газа." 
-            });
+            AddBot(IntakeFallbackText, isError: true);
+            return;
         }
+
+        // Текст формирует бэкенд; здесь его не переинтерпретируем
+        AddBot($"{med.Name}: {info.Recommendation}");
     }
 
-    // ========== СЦЕНАРИЙ 4: «Проверить ограничения» (POST /api/ai/product-check) ==========
-    private void HandleCheckRestrictions()
+    // ========== СЦЕНАРИЙ 4: Проверить ограничения (POST api/ai/product-check) ==========
+
+    private async Task HandleCheckRestrictions()
     {
-        messages.Add(new ChatMessage { IsUser = true, Text = "Проверить ограничения курса с продуктами" });
-        messages.Add(new ChatMessage { IsUser = false, Text = "Введите продукт или напиток для проверки (например: грейпфрут, алкоголь, кофе, молоко):" });
-        activeScenario = ScenarioStep.WaitingProductForRestrictions;
+        AddUser("Проверить ограничения курса с продуктами");
+        await LoadUserMedicationsAsync();
+
+        var error = CourseError();
+        if (error != null)
+        {
+            waitingForProduct = false;
+            AddBot(error, isError: medsLoadFailed);
+            return;
+        }
+
+        waitingForProduct = true;
+        AddBot(ProductHint);
     }
 
-    // ========== ОБРАБОТКА ПОЛЯ ВВОДА ==========
-    private void HandleKeyUp(KeyboardEventArgs e)
+    private void AddProductReply(string product, ProductCheckResponseDto result)
+    {
+        string text = result.Verdict switch
+        {
+            "Forbidden" => $"«{product}» нельзя сочетать с курсом: инструкция запрещает сочетание или указывает на противопоказание.",
+            "Limited" => $"«{product}» можно сочетать с курсом только с ограничениями. Подробности ниже.",
+            "Allowed" => $"По найденным инструкциям «{product}» можно принимать с курсом без указанных ограничений.",
+            _ => $"Не удалось надёжно оценить совместимость «{product}» с курсом. Проконсультируйтесь с врачом или фармацевтом."
+        };
+
+        var details = new List<string>();
+
+        foreach (var finding in result.Findings)
+        {
+            details.Add($"«{finding.Medication}»: {FindingVerdictText(finding.Verdict)}");
+
+            if (!string.IsNullOrWhiteSpace(finding.Evidence))
+                details.Add($"Цитата из инструкции: «{finding.Evidence}»");
+
+            if (!string.IsNullOrWhiteSpace(finding.SourceUrl))
+                details.Add($"Источник: {finding.SourceUrl}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(result.Message))
+            details.Add(result.Message);
+
+        AddBot(text, details: details);
+    }
+
+    private static string FindingVerdictText(string verdict) => verdict switch
+    {
+        "Forbidden" => "нельзя",
+        "Limited" => "с ограничениями",
+        "Allowed" => "можно",
+        _ => "по инструкции определить не удалось"
+    };
+
+    // ========== Ввод текста и Enter ==========
+
+    private async Task HandleKeyUp(KeyboardEventArgs e)
     {
         if (e.Key == "Enter")
         {
-            SubmitInputQuery();
+            await RunBusyAsync(SubmitInputQuery);
         }
     }
 
     private async Task SubmitInputQuery()
     {
-        if (string.IsNullOrWhiteSpace(inputQuery)) return;
-
         string query = inputQuery.Trim();
+        if (query.Length == 0) return;
+
         inputQuery = "";
+        AddUser(query);
 
-        messages.Add(new ChatMessage { IsUser = true, Text = query });
-
-        if (activeScenario == ScenarioStep.WaitingNewMedForCourse)
+        if (!waitingForProduct)
         {
-            activeScenario = ScenarioStep.None;
-            var loader = new ChatMessage { IsUser = false, IsLoading = true };
-            messages.Add(loader);
-            StateHasChanged();
-
-            // Проверяем через эндпоинт test/pair с первым препаратом курса (если есть)
-            string? pairVerdict = null;
-            if (userMedications.Count > 0)
-            {
-                pairVerdict = await AiPlannerApi.CheckPairAsync(userMedications[0].Name, query);
-            }
-
-            messages.Remove(loader);
-
-            string reply = !string.IsNullOrWhiteSpace(pairVerdict)
-                ? pairVerdict
-                : $"Препарат «{query}» можно принимать при соблюдении интервала в 2–3 часа с вашим основным курсом.";
-
-            messages.Add(new ChatMessage { IsUser = false, Text = reply });
-        }
-        else if (activeScenario == ScenarioStep.WaitingProductForRestrictions)
-        {
-            activeScenario = ScenarioStep.None;
-            var loader = new ChatMessage { IsUser = false, IsLoading = true };
-            messages.Add(loader);
-            StateHasChanged();
-
-            // Реальный вызов /api/ai/product-check
-            var medIds = userMedications.Select(m => m.Id).ToList();
-            var checkResult = await AiPlannerApi.CheckProductCompatibilityAsync(medIds, query);
-
-            messages.Remove(loader);
-
-            if (checkResult != null && !string.IsNullOrWhiteSpace(checkResult.Message))
-            {
-                messages.Add(new ChatMessage { IsUser = false, Text = checkResult.Message });
-            }
-            else if (checkResult != null && checkResult.Findings.Count > 0)
-            {
-                var f = checkResult.Findings.First();
-                messages.Add(new ChatMessage { IsUser = false, Text = $"Препарат «{f.Medication}» и «{query}»: {f.Evidence}" });
-            }
-            else
-            {
-                messages.Add(new ChatMessage 
-                { 
-                    IsUser = false, 
-                    Text = $"Совместимость с «{query}»: выраженных противопоказаний к вашему курсу не обнаружено." 
-                });
-            }
-        }
-        else
-        {
-            // Свободный вопрос — проверяем как продукт или общий запрос
-            var loader = new ChatMessage { IsUser = false, IsLoading = true };
-            messages.Add(loader);
-            StateHasChanged();
-
-            var medIds = userMedications.Select(m => m.Id).ToList();
-            var checkResult = await AiPlannerApi.CheckProductCompatibilityAsync(medIds, query);
-
-            messages.Remove(loader);
-
-            string answer = !string.IsNullOrWhiteSpace(checkResult?.Message)
-                ? checkResult.Message
-                : $"Ответ на ваш вопрос о «{query}»: рекомендуется соблюдать интервалы между приёмами и при необходимости проконсультироваться с лечащим врачом.";
-
-            messages.Add(new ChatMessage { IsUser = false, Text = answer });
-        }
-    }
-
-    // Применение нового расписания в базу данных PostgreSQL
-    private async Task ApplyPlanAsync(PlanProposalDto plan)
-    {
-        bool allSuccess = true;
-
-        foreach (var item in plan.Items)
-        {
-            var existing = userMedications.FirstOrDefault(m => 
-                m.Name.Trim().Equals(item.MedicationName.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                m.Name.Contains(item.MedicationName, StringComparison.OrdinalIgnoreCase));
-
-            if (existing != null)
-            {
-                var times = item.RecommendedTime
-                    .Split(',', StringSplitOptions.TrimEntries)
-                    .Select(t => t.Length == 5 ? $"{t}:00" : t)
-                    .ToList();
-
-                var success = await MedicationApi.UpdateMedicationTimeAsync(existing, times);
-                if (!success)
-                {
-                    allSuccess = false;
-                }
-            }
+            AddBot("Выберите сценарий выше: проверка курса, время приёма или ограничения с продуктами. Свободные вопросы пока не поддерживаются.");
+            return;
         }
 
-        if (allSuccess)
+        if (!ProductRegex.IsMatch(query))
         {
-            plan.IsApplied = true;
-            await LoadUserMedications();
-            StateHasChanged();
+            AddBot(ProductFormatError, isError: true);
+            return;
         }
+
+        waitingForProduct = false;
+
+        var error = CourseError();
+        if (error != null)
+        {
+            AddBot(error, isError: medsLoadFailed);
+            return;
+        }
+
+        var medIds = userMedications.Select(m => m.Id).ToList();
+        var result = await RequestWithLoaderAsync(() => AiPlannerApi.CheckProductCompatibilityAsync(medIds, query));
+
+        if (result is null)
+        {
+            AddBot(CheckFailedText, isError: true);
+            return;
+        }
+
+        AddProductReply(query, result);
     }
 }
