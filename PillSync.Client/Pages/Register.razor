@@ -1,6 +1,7 @@
 @page "/register"
 @inject NavigationManager Navigation
-@using PillSync.Client.Models
+@inject PillSync.Client.Services.AuthApiService AuthApi
+@using PillSync.Client.Services
 
 <div class="auth-page">
     @if (step < 4)
@@ -27,6 +28,13 @@
     }
 
     <div class="auth-body">
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="auth-error-banner">
+                <span>@errorMessage</span>
+            </div>
+        }
+
         @if (step == 1)
         {
             <div class="form-group">
@@ -35,8 +43,8 @@
             </div>
 
             <div class="auth-actions">
-                <button class="btn-auth-primary" disabled="@(!IsEmailValid)" @onclick="() => step = 2">
-                    Продолжить
+                <button class="btn-auth-primary" disabled="@(!IsEmailValid || isSubmitting)" @onclick="SubmitEmailStep">
+                    @(isSubmitting ? "Отправка кода..." : "Продолжить")
                 </button>
             </div>
         }
@@ -65,10 +73,10 @@
             </div>
 
             <div class="auth-actions">
-                <button class="btn-auth-primary" disabled="@(code.Length < 5)" @onclick="() => step = 3">
+                <button class="btn-auth-primary" disabled="@(code.Length < 5)" @onclick="() => { errorMessage = null; step = 3; }">
                     Подтвердить
                 </button>
-                <button class="btn-auth-link" @onclick="() => step = 1">Неправильный email?</button>
+                <button class="btn-auth-link" @onclick="() => { errorMessage = null; step = 1; }">Неправильный email?</button>
             </div>
         }
         else if (step == 3)
@@ -91,8 +99,8 @@
             </div>
 
             <div class="auth-actions">
-                <button class="btn-auth-primary" disabled="@(string.IsNullOrWhiteSpace(password))" @onclick="() => step = 4">
-                    Продолжить
+                <button class="btn-auth-primary" disabled="@(string.IsNullOrWhiteSpace(password) || isSubmitting)" @onclick="SubmitRegisterStep">
+                    @(isSubmitting ? "Создание аккаунта..." : "Продолжить")
                 </button>
             </div>
         }
@@ -124,12 +132,50 @@
     private string code = "";
     private string password = "";
     private bool showPassword = false;
+    private bool isSubmitting = false;
+    private string? errorMessage = null;
 
     private ElementReference[] codeInputs = new ElementReference[5];
 
     private bool IsEmailValid => !string.IsNullOrWhiteSpace(email) && email.Contains("@") && email.Contains(".");
 
     private string GetCodeDigit(int index) => index < code.Length ? code[index].ToString() : "";
+
+    private async Task SubmitEmailStep()
+    {
+        errorMessage = null;
+        isSubmitting = true;
+
+        var (success, error) = await AuthApi.SendRegistrationCodeAsync(email.Trim());
+        isSubmitting = false;
+
+        if (success)
+        {
+            step = 2;
+        }
+        else
+        {
+            errorMessage = error;
+        }
+    }
+
+    private async Task SubmitRegisterStep()
+    {
+        errorMessage = null;
+        isSubmitting = true;
+
+        var (success, error) = await AuthApi.RegisterAsync(email.Trim(), password, code.Trim());
+        isSubmitting = false;
+
+        if (success)
+        {
+            step = 4;
+        }
+        else
+        {
+            errorMessage = error;
+        }
+    }
 
     private async Task HandleCodeInput(int index, ChangeEventArgs e)
     {
@@ -171,12 +217,12 @@
 
     private void FinishRegistrationAndEnterApp()
     {
-        AuthService.Login(email);
-        Navigation.NavigateTo("/");
+        Navigation.NavigateTo("/schedule", forceLoad: true);
     }
 
     private void GoBack()
     {
+        errorMessage = null;
         if (step > 1) step--;
         else Navigation.NavigateTo("/welcome");
     }

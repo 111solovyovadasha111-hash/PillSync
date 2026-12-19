@@ -223,3 +223,15 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     height: 22px;
     object-fit: contain;
 }
+
+.auth-error-banner {
+    background: #FEEFEF;
+    color: #E53935;
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 16px;
+    text-align: center;
+    line-height: 1.4;
+}
