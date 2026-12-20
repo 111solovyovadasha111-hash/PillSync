@@ -259,3 +259,16 @@
     line-height: 1.35;
     margin: 0;
 }
+
+.input-error {
+    border-color: #FF4D4F !important;
+    background-color: #FFF2F0;
+}
+
+.validation-hint {
+    display: block;
+    font-size: 12px;
+    color: #FF4D4F;
+    margin-top: 6px;
+    font-weight: 500;
+}

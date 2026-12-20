@@ -28,7 +28,8 @@
                 <span class="input-label">Введите название препарата</span>
                 <input type="text" 
                        class="custom-input" 
-                       placeholder="Нурофен" 
+                       placeholder="Магний B6"
+                       maxlength="100"
                        @bind="medName" 
                        @bind:event="oninput" 
                        autofocus />
@@ -48,10 +49,16 @@
                 <span class="input-label">Введите дозировку препарата</span>
                 <input type="text" 
                        class="custom-input" 
-                       placeholder="200 мг" 
+                       placeholder="200 мг / 50 мл / 1 капсула" 
+                       maxlength="20"
                        @bind="medDose" 
                        @bind:event="oninput" 
                        autofocus />
+
+                @if (!IsDoseValid && !string.IsNullOrWhiteSpace(medDose))
+                {
+                    <span class="validation-hint">@DoseValidationMessage</span>
+                }
             </div>
             <div class="wizard-footer">
                 <button type="button" 
@@ -372,6 +379,57 @@
         finally
         {
             isSaving = false;
+        }
+    }
+
+    private bool IsDoseValid
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(medDose))
+                return false;
+
+            var trimmed = medDose.Trim();
+            if (trimmed.Length > 50)
+                return false;
+
+            // Извлекаем числовое значение из введённой строки (поддерживает и целые, и дробные: 0.5, 1.5)
+            var match = System.Text.RegularExpressions.Regex.Match(trimmed, @"-?\d+([.,]\d+)?");
+            if (match.Success)
+            {
+                var numStr = match.Value.Replace(',', '.');
+                if (double.TryParse(numStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var num))
+                {
+                    // Число не может быть нулём или отрицательным
+                    if (num <= 0) return false;
+
+                    // Защита от нереалистично огромных чисел
+                    if (num > 100_000) return false;
+                }
+            }
+
+            return true;
+        }
+    }
+
+    private string DoseValidationMessage
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(medDose)) return "";
+
+            var match = System.Text.RegularExpressions.Regex.Match(medDose.Trim(), @"-?\d+([.,]\d+)?");
+            if (match.Success)
+            {
+                var numStr = match.Value.Replace(',', '.');
+                if (double.TryParse(numStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var num))
+                {
+                    if (num <= 0) return "Дозировка должна быть больше 0";
+                    if (num > 100_000) return "Слишком большая дозировка (макс. 100 000)";
+                }
+            }
+
+            return "Проверьте правильность дозировки";
         }
     }
 }
