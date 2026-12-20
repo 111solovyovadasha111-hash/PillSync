@@ -1,5 +1,7 @@
 @page "/add-medication"
 @using PillSync.Client.Services
+@using PillSync.DTO
+@using PillSync.Models
 @inject NavigationManager Navigation
 @inject MedicationApiService MedicationApi
 
@@ -29,7 +31,7 @@
                 <input type="text" 
                        class="custom-input" 
                        placeholder="Магний B6"
-                       maxlength="100"
+                       maxlength="50"
                        @bind="medName" 
                        @bind:event="oninput" 
                        autofocus />
@@ -50,7 +52,7 @@
                 <input type="text" 
                        class="custom-input" 
                        placeholder="200 мг / 50 мл / 1 капсула" 
-                       maxlength="20"
+                       maxlength="30"
                        @bind="medDose" 
                        @bind:event="oninput" 
                        autofocus />
@@ -62,8 +64,8 @@
             </div>
             <div class="wizard-footer">
                 <button type="button" 
-                        class="btn-primary @(string.IsNullOrWhiteSpace(medDose) ? "disabled" : "")" 
-                        disabled="@string.IsNullOrWhiteSpace(medDose)" 
+                        class="btn-primary @(string.IsNullOrWhiteSpace(medDose) || !IsDoseValid ? "disabled" : "")" 
+                        disabled="@(string.IsNullOrWhiteSpace(medDose) || !IsDoseValid)" 
                         @onclick="NextStep">
                     Продолжить
                 </button>
@@ -161,6 +163,13 @@
                         </div>
                     }
                 </div>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="validation-hint" style="margin-top: 12px; text-align: center;">
+                        @errorMessage
+                    </div>
+                }
             </div>
             <div class="wizard-footer">
                 <button type="button" 
@@ -196,8 +205,8 @@
 @code {
     private int currentStep = 1;
     private bool isSaving = false;
+    private string? errorMessage = null;
 
-    // Данные формы
     private string medName = "";
     private string medDose = "";
     private string selectedForm = "";
@@ -209,6 +218,7 @@
     private readonly List<string> releaseForms = new()
     {
         "Таблетка",
+        "Капсула",
         "Инъекция",
         "Раствор (жидкость)",
         "Капли",
@@ -239,8 +249,8 @@
         2 => "Добавьте дозировку",
         3 => "Выберите форму препарата",
         4 => "Выберите частоту использования",
-        5 => "Добавьте препарат",
-        6 => "Добавьте препарат",
+        5 => "Выберите период",
+        6 => "Количество приёмов",
         _ => "Добавьте препарат"
     };
 
@@ -257,13 +267,15 @@
 
     private void HandleBack()
     {
+        errorMessage = null;
+
         if (currentStep == 1)
         {
             Navigation.NavigateTo("schedule");
         }
-        else if (currentStep == 6 && selectedFrequency == "Каждый день")
+        else if (currentStep == 6 && !selectedFrequency.Contains("X"))
         {
-            currentStep = 4; // перепрыгиваем шаг с дропдауном обратно
+            currentStep = 4;
         }
         else
         {
@@ -273,19 +285,21 @@
 
     private void NextStep()
     {
+        errorMessage = null;
         currentStep++;
     }
 
     private void HandleFrequencyNext()
     {
-        // Если выбрано с "X", переходим на шаг с выпадающим списком (Шаг 5)
+        errorMessage = null;
+
         if (selectedFrequency.Contains("X"))
         {
             currentStep = 5;
         }
         else
         {
-            // Иначе сразу к количеству приёмов в день (Шаг 6)
+            selectedInterval = 1;
             currentStep = 6;
         }
     }
@@ -300,31 +314,37 @@
     {
         if (isSaving) return;
         isSaving = true;
+        errorMessage = null;
 
         try
         {
-            // Форма выпуска для бэкенда
-            var formMapping = selectedForm switch
+            var formEnum = selectedForm switch
             {
-                "Инъекция" => "Injection",
-                "Раствор (жидкость)" => "Solution",
-                "Капли" => "Drops",
-                "Ингалятор" => "Inhaler",
-                "Порошок" => "Powder",
-                _ => "Tablet"
+                "Таблетка" => ReleaseFormKind.Tablet,
+                "Капсула" => ReleaseFormKind.Capsule,
+                "Инъекция" => ReleaseFormKind.Injection,
+                "Раствор (жидкость)" => ReleaseFormKind.Solution,
+                "Капли" => ReleaseFormKind.Drops,
+                "Ингалятор" => ReleaseFormKind.Inhaler,
+                "Порошок" => ReleaseFormKind.Powder,
+                _ => ReleaseFormKind.Unknown
             };
 
-            // Частота для бэкенда
-            var frequencyMapping = selectedFrequency switch
+            var interval = selectedInterval > 0 ? selectedInterval : 1;
+            var freqEnum = selectedFrequency switch
             {
-                "Каждые X дней" => "Days",
-                "Каждые X недель" => "Weeks",
-                "Каждые X месяцев" => "Months",
-                "По необходимости" => "AsNeeded",
-                _ => "Daily"
+                "Каждые X дней" => FrequencyKind.EveryNDays,
+                "Каждые X недель" => FrequencyKind.EveryNWeeks,
+                "Каждые X месяцев" => FrequencyKind.EveryNMonths,
+                "По необходимости" => FrequencyKind.AsNeeded,
+                _ => FrequencyKind.Daily
             };
 
-            // Кратность приёмов
+            if (freqEnum == FrequencyKind.Daily || freqEnum == FrequencyKind.AsNeeded)
+            {
+                interval = 1;
+            }
+
             var dosesCount = selectedDoseOption switch
             {
                 "1 раз в день" => 1,
@@ -333,48 +353,62 @@
                 _ => 4
             };
 
-            var times = dosesCount switch
+            var intakeTimes = dosesCount switch
             {
-                1 => new List<string> { "09:00:00" },
-                2 => new List<string> { "09:00:00", "21:00:00" },
-                3 => new List<string> { "08:00:00", "14:00:00", "20:00:00" },
-                _ => new List<string> { "08:00:00", "12:00:00", "16:00:00", "20:00:00" }
+                1 => new List<TimeOnly> { new TimeOnly(9, 0) },
+                2 => new List<TimeOnly> { new TimeOnly(9, 0), new TimeOnly(21, 0) },
+                3 => new List<TimeOnly> { new TimeOnly(8, 0), new TimeOnly(14, 0), new TimeOnly(20, 0) },
+                _ => new List<TimeOnly> { new TimeOnly(8, 0), new TimeOnly(12, 0), new TimeOnly(16, 0), new TimeOnly(20, 0) }
             };
 
-            // Парсим дозировку (например "200 мг" -> "200" и "мг")
-            var dose = medDose.Trim();
+            var rawDose = medDose.Trim();
+            var doseValue = rawDose;
             var doseUnit = "мг";
-            var parts = dose.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length > 1)
+
+            var match = System.Text.RegularExpressions.Regex.Match(rawDose, @"^(\d+([.,]\d+)?)\s*(.*)$");
+            if (match.Success)
             {
-                dose = parts[0];
-                doseUnit = parts[1];
+                doseValue = match.Groups[1].Value.Replace(',', '.');
+                var unitPart = match.Groups[3].Value.Trim();
+                if (!string.IsNullOrWhiteSpace(unitPart))
+                {
+                    doseUnit = unitPart;
+                }
             }
 
-            var newMed = new CreateMedicationDto
+            var cleanName = medName.Trim();
+            if (cleanName.Length > 50) cleanName = cleanName.Substring(0, 50).Trim();
+
+            var newMed = new MedicationCreateDto
             {
-                Name = medName.Trim(),
-                ActiveIngredient = medName.Trim(),
-                Dose = dose,
+                Name = cleanName,
+                ActiveIngredient = cleanName,
+                Dose = doseValue,
                 DoseUnit = doseUnit,
-                ReleaseForm = formMapping,
-                Frequency = frequencyMapping,
-                Interval = selectedInterval > 0 ? selectedInterval : 1,
+                ReleaseForm = formEnum,
+                Frequency = freqEnum,
+                Interval = interval,
                 DosesPerDay = dosesCount,
-                IntakeTimes = times,
+                IntakeTimes = intakeTimes,
                 StartDate = DateTime.SpecifyKind(DateTime.Today, DateTimeKind.Utc),
-                EndDate = DateTime.SpecifyKind(DateTime.Today.AddDays(30), DateTimeKind.Utc)
+                EndDate = DateTime.SpecifyKind(DateTime.Today.AddDays(180), DateTimeKind.Utc)
             };
 
-            var success = await MedicationApi.CreateMedicationAsync(newMed);
+            var (success, apiError) = await MedicationApi.CreateMedicationAsync(newMed);
             if (success)
             {
-                currentStep = 7; // Показываем экран успеха из Figma
+                currentStep = 7;
+            }
+            else
+            {
+                errorMessage = !string.IsNullOrWhiteSpace(apiError)
+                    ? $"Ошибка: {apiError}"
+                    : "Не удалось сохранить препарат. Проверьте данные.";
             }
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Ошибка сохранения: {ex.Message}");
+            errorMessage = $"Исключение: {ex.Message}";
         }
         finally
         {
@@ -390,21 +424,16 @@
                 return false;
 
             var trimmed = medDose.Trim();
-            if (trimmed.Length > 50)
+            if (trimmed.Length > 30)
                 return false;
 
-            // Извлекаем числовое значение из введённой строки (поддерживает и целые, и дробные: 0.5, 1.5)
             var match = System.Text.RegularExpressions.Regex.Match(trimmed, @"-?\d+([.,]\d+)?");
             if (match.Success)
             {
                 var numStr = match.Value.Replace(',', '.');
                 if (double.TryParse(numStr, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var num))
                 {
-                    // Число не может быть нулём или отрицательным
-                    if (num <= 0) return false;
-
-                    // Защита от нереалистично огромных чисел
-                    if (num > 100_000) return false;
+                    if (num <= 0 || num > 100_000) return false;
                 }
             }
 

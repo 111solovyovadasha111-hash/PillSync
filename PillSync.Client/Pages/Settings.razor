@@ -1,244 +1,183 @@
 @page "/settings"
-@inject PillSync.Client.Services.ProfileApiService ProfileApi
 @using PillSync.Client.Services
-@using System.Globalization
+@using PillSync.DTO
+@inject ProfileApiService ProfileApi
+@inject AuthApiService AuthApi
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <div class="settings-container">
+    <!-- Шапка экрана -->
     <header class="settings-header">
-        <h2 class="settings-title">Настройки</h2>
+        <h1 class="settings-title">Настройки</h1>
     </header>
 
     <div class="settings-content">
-        <div class="section-label">Профиль</div>
+        @if (isLoading)
+        {
+            <div class="loading-state">
+                <p>Загрузка профиля...</p>
+            </div>
+        }
+        else
+        {
+            <!-- Секция: Личные данные -->
+            <div class="settings-section">
+                <h3 class="section-title">Профиль</h3>
 
-        <!-- Поле: Имя -->
-        <div class="field-card">
-            <span class="field-caption">Имя</span>
-            <input type="text" 
-                   class="field-input" 
-                   placeholder="Заполнить" 
-                   @bind="profileName" 
-                   @bind:event="oninput"
-                   @onblur="CheckAndSave" 
-                   @onkeydown="HandleKeyDown" />
-        </div>
+                <div class="form-group">
+                    <label class="input-label">ФИО</label>
+                    <input type="text" 
+                           class="settings-input" 
+                           placeholder="Иван Иванов" 
+                           @bind="profile.FullName" />
+                </div>
 
-        <!-- Поле: Возраст -->
-        <div class="field-card">
-            <span class="field-caption">Возраст</span>
-            <input type="text" 
-                   class="field-input" 
-                   placeholder="Заполнить" 
-                   @bind="profileAge" 
-                   @bind:event="oninput"
-                   @onblur="CheckAndSave" 
-                   @onkeydown="HandleKeyDown" />
-        </div>
+                <div class="form-group">
+                    <label class="input-label">Email</label>
+                    <input type="email" 
+                           class="settings-input readonly" 
+                           value="@userEmail" 
+                           readonly />
+                </div>
 
-        <!-- Поле: Пол -->
-        <div class="field-card">
-            <span class="field-caption">Пол</span>
-            <input type="text" 
-                   class="field-input" 
-                   placeholder="Заполнить" 
-                   @bind="profileGender" 
-                   @bind:event="oninput"
-                   @onblur="CheckAndSave" 
-                   @onkeydown="HandleKeyDown" />
-        </div>
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label class="input-label">Возраст</label>
+                        <input type="number" 
+                               class="settings-input" 
+                               placeholder="30" 
+                               @bind="profile.Age" />
+                    </div>
+                    <div class="form-group half">
+                        <label class="input-label">Вес (кг)</label>
+                        <input type="number" 
+                               step="0.1" 
+                               class="settings-input" 
+                               placeholder="70" 
+                               @bind="profile.Weight" />
+                    </div>
+                </div>
+            </div>
 
-        <!-- Поле: Вес -->
-        <div class="field-card">
-            <span class="field-caption">Вес</span>
-            <input type="text" 
-                   class="field-input" 
-                   placeholder="Заполнить" 
-                   @bind="profileWeight" 
-                   @bind:event="oninput"
-                   @onblur="CheckAndSave" 
-                   @onkeydown="HandleKeyDown" />
-        </div>
+            <!-- Секция: Уведомления и напоминания -->
+            <div class="settings-section">
+                <h3 class="section-title">Уведомления</h3>
 
-        <!-- Поле: Хронические заболевания -->
-        <div class="field-card">
-            <span class="field-caption">Хронические заболевания</span>
-            <input type="text" 
-                   class="field-input" 
-                   placeholder="Добавить" 
-                   @bind="profileDiseases" 
-                   @bind:event="oninput"
-                   @onblur="CheckAndSave" 
-                   @onkeydown="HandleKeyDown" />
-        </div>
+                <div class="switch-row">
+                    <span class="switch-label">Напоминания о приёме</span>
+                    <label class="custom-switch">
+                        <input type="checkbox" @bind="profile.RemindersEnabled" />
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
 
-        <div class="section-label mt-16">Настройки приложения</div>
-
-        <!-- Тумблер -->
-        <div class="field-card switch-card">
-            <span class="switch-title">Напоминание о приёме препаратов</span>
-            <label class="toggle-switch">
-                <input type="checkbox" @bind="isRemindersEnabled" @bind:after="OnRemindersToggled" />
-                <span class="slider"></span>
-            </label>
-        </div>
-
-        <!-- Зона всплывающего уведомления "Данные сохранены" -->
-        <div class="toast-wrapper">
-            @if (showSavedToast)
+            <!-- Сообщение об успешном сохранении с неоновым свечением -->
+            @if (showSuccessBadge)
             {
-                <div class="saved-toast">
-                    <span>Данные сохранены</span>
+                <div class="save-success-badge">
+                    ✓ Настройки успешно сохранены
                 </div>
             }
-        </div>
 
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="save-error-badge">
+                    @errorMessage
+                </div>
+            }
+
+            <!-- Кнопки действий -->
+            <div class="settings-actions">
+                <button type="button" 
+                        class="btn-save @(isSaving ? "disabled" : "")" 
+                        disabled="@isSaving" 
+                        @onclick="SaveSettingsAsync">
+                    @(isSaving ? "Сохранение..." : "Сохранить изменения")
+                </button>
+
+                <button type="button" class="btn-logout" @onclick="LogoutAsync">
+                    Выйти из аккаунта
+                </button>
+            </div>
+        }
     </div>
 </div>
 
 @code {
-    private string profileName = "";
-    private string profileAge = "";
-    private string profileGender = "";
-    private string profileWeight = "";
-    private string profileDiseases = "";
-    private string userEmail = "";
-    
-    private bool isRemindersEnabled = true;
-
-    private string savedName = "";
-    private string savedAge = "";
-    private string savedGender = "";
-    private string savedWeight = "";
-    private string savedDiseases = "";
-    private bool savedReminders = true;
-
-    private bool showSavedToast = false;
-    private CancellationTokenSource? toastCts;
+    private UserProfileDto profile = new();
+    private string userEmail = "user@pillsync.ru";
+    private bool isLoading = true;
+    private bool isSaving = false;
+    private bool showSuccessBadge = false;
+    private string? errorMessage = null;
 
     protected override async Task OnInitializedAsync()
     {
-        await LoadProfileFromApi();
-    }
-
-    private async Task LoadProfileFromApi()
-    {
-        var profile = await ProfileApi.GetProfileAsync();
-        if (profile != null)
+        isLoading = true;
+        try
         {
-            userEmail = profile.Email ?? "";
-            profileName = profile.FullName ?? "";
-            profileAge = profile.Age.HasValue ? profile.Age.Value.ToString() : "";
-            profileGender = profile.Gender ?? "";
-            profileWeight = profile.Weight.HasValue ? profile.Weight.Value.ToString(CultureInfo.InvariantCulture) : "";
-            
-            // Если с сервера пришел список заболеваний, склеиваем их в строку через запятую
-            profileDiseases = (profile.ChronicDiseases != null && profile.ChronicDiseases.Count > 0)
-                ? string.Join(", ", profile.ChronicDiseases)
-                : "";
+            var loadedProfile = await ProfileApi.GetProfileAsync();
+            if (loadedProfile != null)
+            {
+                profile = loadedProfile;
+            }
 
-            isRemindersEnabled = profile.RemindersEnabled;
-
-            savedName = profileName;
-            savedAge = profileAge;
-            savedGender = profileGender;
-            savedWeight = profileWeight;
-            savedDiseases = profileDiseases;
-            savedReminders = isRemindersEnabled;
+            // Получаем сохраненный email из локального хранилища, если доступен
+            var savedEmail = await JS.InvokeAsync<string?>("localStorage.getItem", "userEmail");
+            if (!string.IsNullOrEmpty(savedEmail))
+            {
+                userEmail = savedEmail;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ошибка загрузки профиля: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
         }
     }
 
-    private async Task OnRemindersToggled()
+    private async Task SaveSettingsAsync()
     {
-        if (isRemindersEnabled != savedReminders)
-        {
-            savedReminders = isRemindersEnabled;
-            await SendProfileToApi();
-        }
-    }
-
-    private async Task CheckAndSave()
-    {
-        bool hasChanges = 
-            profileName != savedName ||
-            profileAge != savedAge ||
-            profileGender != savedGender ||
-            profileWeight != savedWeight ||
-            profileDiseases != savedDiseases;
-
-        if (!hasChanges)
-        {
-            return;
-        }
-
-        savedName = profileName;
-        savedAge = profileAge;
-        savedGender = profileGender;
-        savedWeight = profileWeight;
-        savedDiseases = profileDiseases;
-
-        var success = await SendProfileToApi();
-        if (success)
-        {
-            await TriggerToast();
-        }
-    }
-
-    private async Task<bool> SendProfileToApi()
-    {
-        int? ageVal = int.TryParse(profileAge.Trim(), out var a) ? a : null;
-        
-        double? weightVal = null;
-        var cleanWeight = profileWeight.Trim().Replace(',', '.');
-        if (double.TryParse(cleanWeight, NumberStyles.Any, CultureInfo.InvariantCulture, out var w))
-        {
-            weightVal = w;
-        }
-
-        // Превращаем введенную пользователем строку в List<string> (разделяя по запятым)
-        var diseasesList = string.IsNullOrWhiteSpace(profileDiseases)
-            ? new List<string>()
-            : profileDiseases.Split(new[] { ',', ';', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                             .Select(s => s.Trim())
-                             .Where(s => !string.IsNullOrEmpty(s))
-                             .ToList();
-
-        var dto = new UserProfileDto
-        {
-            FullName = string.IsNullOrWhiteSpace(profileName) ? null : profileName.Trim(),
-            Email = userEmail,
-            Age = ageVal,
-            Gender = string.IsNullOrWhiteSpace(profileGender) ? null : profileGender.Trim(),
-            Weight = weightVal,
-            ChronicDiseases = diseasesList, // Передаем List<string>
-            RemindersEnabled = isRemindersEnabled
-        };
-
-        return await ProfileApi.UpdateProfileAsync(dto);
-    }
-
-    private async Task TriggerToast()
-    {
-        toastCts?.Cancel();
-        toastCts = new CancellationTokenSource();
-        var token = toastCts.Token;
-
-        showSavedToast = true;
-        StateHasChanged();
+        if (isSaving) return;
+        isSaving = true;
+        showSuccessBadge = false;
+        errorMessage = null;
 
         try
         {
-            await Task.Delay(2500, token);
-            showSavedToast = false;
-            StateHasChanged();
+            var success = await ProfileApi.UpdateProfileAsync(profile);
+            if (success)
+            {
+                showSuccessBadge = true;
+                _ = Task.Delay(3000).ContinueWith(_ => 
+                {
+                    showSuccessBadge = false;
+                    InvokeAsync(StateHasChanged);
+                });
+            }
+            else
+            {
+                errorMessage = "Не удалось сохранить настройки. Попробуйте позже.";
+            }
         }
-        catch (TaskCanceledException) { }
+        catch (Exception ex)
+        {
+            errorMessage = $"Ошибка: {ex.Message}";
+        }
+        finally
+        {
+            isSaving = false;
+        }
     }
 
-    private async Task HandleKeyDown(KeyboardEventArgs e)
+    private async Task LogoutAsync()
     {
-        if (e.Key == "Enter")
-        {
-            await CheckAndSave();
-        }
+        await AuthApi.LogoutAsync();
+        Navigation.NavigateTo("/welcome", forceLoad: true);
     }
 }

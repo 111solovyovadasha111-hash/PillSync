@@ -1,11 +1,12 @@
 ﻿@page "/"
 @page "/schedule"
-@inject PillSync.Client.Services.EventsApiService EventsApi
-@inject PillSync.Client.Services.MedicationApiService MedicationApi
-@inject IJSRuntime JS
+@using PillSync.Client.Models
 @using PillSync.Client.Services
 @using System.Globalization
 @using System.Text.Json
+@inject PillSync.Client.Services.EventsApiService EventsApi
+@inject PillSync.Client.Services.MedicationApiService MedicationApi
+@inject IJSRuntime JS
 @inject NavigationManager Navigation
 
 <div class="schedule-container" @onclick="CloseMenuIfOpen">
@@ -180,7 +181,7 @@
                 {
                     string timeStr = e.ScheduledAt.ToLocalTime().ToString("HH:mm");
                     string uniqueKey = $"event_{e.Id}";
-                    bool isTakenOnServer = e.Status.Equals("Taken", StringComparison.OrdinalIgnoreCase);
+                    bool isTakenOnServer = string.Equals(e.Status, "Taken", StringComparison.OrdinalIgnoreCase);
 
                     return new DayScheduleCard
                     {
@@ -202,7 +203,7 @@
 
                 foreach (var med in serverMedications)
                 {
-                    if (currentDate.Date >= med.StartDate.Date && currentDate.Date <= med.EndDate.Date)
+                    if (IsMedicationScheduledForDate(med, currentDate))
                     {
                         if (med.IntakeTimes != null && med.IntakeTimes.Count > 0)
                         {
@@ -253,6 +254,55 @@
         }
     }
 
+    private bool IsMedicationScheduledForDate(MedicationDto med, DateTime targetDate)
+    {
+        var target = targetDate.Date;
+        var start = med.StartDate.Date;
+        var end = med.EndDate?.Date;
+
+        if (target < start) return false;
+        if (end.HasValue && end.Value > start && target > end.Value) return false;
+
+        var freq = med.Frequency?.Trim();
+        var interval = med.Interval > 0 ? med.Interval : 1;
+
+        if (string.Equals(freq, "AsNeeded", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (string.IsNullOrEmpty(freq) || 
+            string.Equals(freq, "Daily", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(freq, "EveryNDays", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(freq, "Days", StringComparison.OrdinalIgnoreCase))
+        {
+            if (interval <= 1) return true;
+            int diffDays = (target - start).Days;
+            return diffDays >= 0 && (diffDays % interval == 0);
+        }
+
+        if (string.Equals(freq, "EveryNWeeks", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(freq, "Weekly", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(freq, "Weeks", StringComparison.OrdinalIgnoreCase))
+        {
+            int diffDays = (target - start).Days;
+            return diffDays >= 0 && (diffDays % (interval * 7) == 0);
+        }
+
+        if (string.Equals(freq, "EveryNMonths", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(freq, "Monthly", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(freq, "Months", StringComparison.OrdinalIgnoreCase))
+        {
+            int monthsDiff = (target.Year - start.Year) * 12 + target.Month - start.Month;
+            if (monthsDiff >= 0 && monthsDiff % interval == 0)
+            {
+                int expectedDay = Math.Min(start.Day, DateTime.DaysInMonth(target.Year, target.Month));
+                return target.Day == expectedDay;
+            }
+            return false;
+        }
+
+        return true;
+    }
+
     private string FormatDate(DateTime date)
     {
         var culture = new CultureInfo("ru-RU");
@@ -284,7 +334,6 @@
         selectedCardKey = null;
         await SaveTakenCardsAsync();
 
-        // Отправляем отметку на бэкенд в PostgreSQL
         if (card.EventId > 0)
         {
             await EventsApi.MarkEventAsync(card.EventId, "Taken");
@@ -297,9 +346,6 @@
         card.IsTaken = false;
         selectedCardKey = null;
         await SaveTakenCardsAsync();
-
-        // Вызов MarkEventAsync убран, так как бэкенд не принимает "Pending".
-        // Состояние локально возвращено в "Ожидается" и очищено в localStorage.
     }
 
     private void TogglePlusMenu() => isPlusMenuOpen = !isPlusMenuOpen;

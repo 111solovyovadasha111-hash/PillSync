@@ -1,182 +1,126 @@
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json.Serialization;
+using System.Text.Json;
 using Microsoft.JSInterop;
+using PillSync.DTO;
 
-namespace PillSync.Client.Services;
-
-public class AuthApiService
+namespace PillSync.Client.Services
 {
-    private readonly HttpClient _http;
-    private readonly IJSRuntime _js;
-
-    public bool IsAuthenticated { get; private set; }
-
-    public AuthApiService(HttpClient http, IJSRuntime js)
+    public class AuthApiService
     {
-        _http = http;
-        _js = js;
-    }
+        private readonly HttpClient _http;
+        private readonly IJSRuntime _js;
+        private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    /// <summary>
-    /// Проверяет наличие токена в localStorage и восстанавливает сессию при F5.
-    /// </summary>
-    public async Task<bool> CheckAuthStatusAsync()
-    {
-        try
+        public bool IsAuthenticated => TokenStorage.IsLoggedIn;
+
+        public AuthApiService(HttpClient http, IJSRuntime js)
         {
-            var token = await _js.InvokeAsync<string?>("localStorage.getItem", "authToken");
-            if (string.IsNullOrWhiteSpace(token))
-            {
-                token = TokenStorage.Token;
-            }
-
-            IsAuthenticated = !string.IsNullOrWhiteSpace(token);
-
-            if (IsAuthenticated)
-            {
-                TokenStorage.SaveToken(token!);
-                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            }
-            else
-            {
-                _http.DefaultRequestHeaders.Authorization = null;
-            }
-        }
-        catch
-        {
-            IsAuthenticated = false;
+            _http = http;
+            _js = js;
         }
 
-        return IsAuthenticated;
-    }
-
-    // 1. Отправка кода подтверждения на почту
-    public async Task<AuthResult> SendRegistrationCodeAsync(string email)
-    {
-        try
+        public async Task<bool> CheckAuthStatusAsync()
         {
-            var response = await _http.PostAsJsonAsync("api/Auth/send-registration-code", new { email });
-            if (response.IsSuccessStatusCode)
+            if (string.IsNullOrEmpty(TokenStorage.Token))
             {
-                return new AuthResult(true);
-            }
-
-            var errorMsg = await response.Content.ReadAsStringAsync();
-            return new AuthResult(false, string.IsNullOrWhiteSpace(errorMsg) ? "Не удалось отправить код подтверждения." : errorMsg);
-        }
-        catch (Exception ex)
-        {
-            return new AuthResult(false, $"Ошибка соединения: {ex.Message}");
-        }
-    }
-
-    // 2. Регистрация (email, password, code)
-    public async Task<AuthResult> RegisterAsync(string email, string password, string code)
-    {
-        try
-        {
-            var payload = new { email, password, code };
-            var response = await _http.PostAsJsonAsync("api/Auth/register", payload);
-
-            if (response.IsSuccessStatusCode)
-            {
-                var result = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
-                if (!string.IsNullOrEmpty(result?.Token))
+                try
                 {
-                    await SaveTokenAsync(result.Token);
-                    return new AuthResult(true);
+                    var token = await _js.InvokeAsync<string?>("localStorage.getItem", "authToken");
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        TokenStorage.SaveToken(token);
+                    }
                 }
-
-                // Если метод вернул 200 OK без токена, логинимся
-                return await LoginAsync(email, password);
+                catch { }
             }
-
-            var errorMsg = await response.Content.ReadAsStringAsync();
-            return new AuthResult(false, string.IsNullOrWhiteSpace(errorMsg) ? "Неверный код или пароль не соответствует требованиям." : errorMsg);
+            return IsAuthenticated;
         }
-        catch (Exception ex)
-        {
-            return new AuthResult(false, $"Ошибка соединения: {ex.Message}");
-        }
-    }
 
-    // 3. Вход в аккаунт (поддерживает и bool для Login.razor, и AuthResult для Register.razor)
-    public async Task<AuthResult> LoginAsync(string email, string password)
-    {
-        try
+        public async Task<(bool Success, string? ErrorMessage)> SendRegistrationCodeAsync(string email)
         {
-            var payload = new { email, password };
-            var response = await _http.PostAsJsonAsync("api/Auth/login", payload);
-
-            if (response.IsSuccessStatusCode)
+            try
             {
-                var result = await response.Content.ReadFromJsonAsync<AuthResponseDto>();
-                if (!string.IsNullOrEmpty(result?.Token))
-                {
-                    await SaveTokenAsync(result.Token);
-                    return new AuthResult(true);
-                }
+                var dto = new SendRegistrationCodeDto { Email = email.Trim() };
+                var response = await _http.PostAsJsonAsync("api/Auth/send-registration-code", dto);
+                if (response.IsSuccessStatusCode) return (true, null);
+
+                var error = await response.Content.ReadAsStringAsync();
+                return (false, error);
             }
-
-            return new AuthResult(false, "Неверный email или пароль.");
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
         }
-        catch (Exception ex)
+
+        public async Task<(bool Success, string? ErrorMessage)> RegisterAsync(string email, string password, string code)
         {
-            return new AuthResult(false, $"Ошибка соединения: {ex.Message}");
-        }
-    }
+            try
+            {
+                var dto = new RegisterDto
+                {
+                    Email = email.Trim(),
+                    Password = password,
+                    Code = code.Trim()
+                };
 
-    // 4. Выход из аккаунта
-    public async Task LogoutAsync()
-    {
-        IsAuthenticated = false;
-        TokenStorage.ClearToken();
-        _http.DefaultRequestHeaders.Authorization = null;
-        try
+                var response = await _http.PostAsJsonAsync("api/Auth/register", dto);
+                if (response.IsSuccessStatusCode) return (true, null);
+
+                var error = await response.Content.ReadAsStringAsync();
+                return (false, error);
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message);
+            }
+        }
+
+        public async Task<bool> LoginAsync(string email, string password)
         {
-            await _js.InvokeVoidAsync("localStorage.removeItem", "authToken");
+            try
+            {
+                var dto = new LoginDto
+                {
+                    Email = email.Trim(),
+                    Password = password
+                };
+
+                var response = await _http.PostAsJsonAsync("api/Auth/login", dto);
+                if (response.IsSuccessStatusCode)
+                {
+                    var result = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+                    if (result.TryGetProperty("token", out var tokenProp))
+                    {
+                        var token = tokenProp.GetString();
+                        if (!string.IsNullOrEmpty(token))
+                        {
+                            TokenStorage.SaveToken(token);
+                            try
+                            {
+                                await _js.InvokeVoidAsync("localStorage.setItem", "authToken", token);
+                            }
+                            catch { }
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
         }
-        catch
+
+        public async Task LogoutAsync()
         {
-            // Игнорируем ошибки JS interop при размонтировании
+            TokenStorage.ClearToken();
+            try
+            {
+                await _js.InvokeVoidAsync("localStorage.removeItem", "authToken");
+            }
+            catch { }
         }
-    }
-
-    private async Task SaveTokenAsync(string token)
-    {
-        IsAuthenticated = true;
-        TokenStorage.SaveToken(token);
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        await _js.InvokeVoidAsync("localStorage.setItem", "authToken", token);
-    }
-}
-
-public class AuthResponseDto
-{
-    [JsonPropertyName("token")]
-    public string? Token { get; set; }
-}
-
-// Универсальный результат: неявно приводится к bool и поддерживает деконструкцию (success, error)
-public class AuthResult
-{
-    public bool Success { get; set; }
-    public string? Error { get; set; }
-
-    public AuthResult(bool success, string? error = null)
-    {
-        Success = success;
-        Error = error;
-    }
-
-    // Позволяет писать: bool ok = await AuthApi.LoginAsync(...)
-    public static implicit operator bool(AuthResult result) => result.Success;
-
-    // Позволяет писать: var (success, error) = await AuthApi.RegisterAsync(...)
-    public void Deconstruct(out bool success, out string? error)
-    {
-        success = Success;
-        error = Error;
     }
 }

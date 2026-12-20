@@ -1,70 +1,66 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Microsoft.JSInterop;
+using System.Text.Json;
+using PillSync.DTO;
 
-namespace PillSync.Client.Services;
-
-public class ProfileApiService
+namespace PillSync.Client.Services
 {
-    private readonly HttpClient _http;
-    private readonly IJSRuntime _js;
-
-    public ProfileApiService(HttpClient http, IJSRuntime js)
+    public class ProfileApiService
     {
-        _http = http;
-        _js = js;
-    }
+        private readonly HttpClient _http;
+        private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private async Task SetAuthHeaderAsync()
-    {
-        try
+        public ProfileApiService(HttpClient http)
         {
-            var token = await _js.InvokeAsync<string?>("localStorage.getItem", "authToken");
-            if (!string.IsNullOrEmpty(token))
+            _http = http;
+        }
+
+        private void EnsureAuthHeader()
+        {
+            if (TokenStorage.IsLoggedIn)
             {
-                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                _http.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", TokenStorage.Token);
             }
         }
-        catch { }
-    }
 
-    public async Task<UserProfileDto?> GetProfileAsync()
-    {
-        try
+        public async Task<UserProfileDto?> GetProfileAsync()
         {
-            await SetAuthHeaderAsync();
-            return await _http.GetFromJsonAsync<UserProfileDto>("api/Profile");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[ProfileApi] Ошибка загрузки профиля: {ex.Message}");
+            try
+            {
+                EnsureAuthHeader();
+                var response = await _http.GetAsync("api/Profile");
+                if (response.IsSuccessStatusCode)
+                {
+                    var content = await response.Content.ReadAsStringAsync();
+                    return JsonSerializer.Deserialize<UserProfileDto>(content, JsonOptions);
+                }
+            }
+            catch { }
             return null;
         }
+
+        public async Task<bool> UpdateProfileAsync(UserProfileDto profile)
+        {
+            try
+            {
+                EnsureAuthHeader();
+                var response = await _http.HttpPutAsJsonAsync("api/Profile", profile);
+                return response.IsSuccessStatusCode;
+            }
+            catch
+            {
+                return false;
+            }
+        }
     }
 
-    public async Task<bool> UpdateProfileAsync(UserProfileDto profile)
+    // Метод расширения для совместимости со старыми вызовами PutAsJsonAsync
+    internal static class HttpClientJsonExtensions
     {
-        try
+        public static async Task<HttpResponseMessage> HttpPutAsJsonAsync<T>(this HttpClient client, string requestUri, T value)
         {
-            await SetAuthHeaderAsync();
-            var response = await _http.PutAsJsonAsync("api/Profile", profile);
-            return response.IsSuccessStatusCode;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[ProfileApi] Ошибка сохранения профиля: {ex.Message}");
-            return false;
+            return await client.PutAsJsonAsync(requestUri, value);
         }
     }
-}
-
-public class UserProfileDto
-{
-    public string? FullName { get; set; }
-    public string? Email { get; set; }
-    public int? Age { get; set; }
-    public string? Gender { get; set; }
-    public double? Weight { get; set; }
-    public List<string> ChronicDiseases { get; set; } = new(); // Бэкенд ждет именно List<string>
-    public bool RemindersEnabled { get; set; } = true;
 }
