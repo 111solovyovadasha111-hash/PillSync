@@ -1,20 +1,25 @@
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using PillSync.Client;
+using PillSync.Client.Services;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped(sp => new HttpClient 
-{ 
-    BaseAddress = new Uri("http://localhost:5113") //нужно заменить на реальный порт
+var apiBaseUrl = builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5113";
+if (!apiBaseUrl.EndsWith("/")) apiBaseUrl += "/";
+
+builder.Services.AddScoped(sp => new HttpClient
+{
+    BaseAddress = new Uri(apiBaseUrl)
 });
 
-builder.Services.AddScoped<PillSync.Client.Services.AuthApiService>();
-builder.Services.AddScoped<PillSync.Client.Services.MedicationApiService>();
-builder.Services.AddScoped<PillSync.Client.Services.EventsApiService>();
-builder.Services.AddScoped<PillSync.Client.Services.AiPlannerApiService>();
-builder.Services.AddScoped<PillSync.Client.Services.ProfileApiService>();
+// Регистрация всех клиентских сервисов
+builder.Services.AddScoped<AuthApiService>();
+builder.Services.AddScoped<MedicationApiService>();
+builder.Services.AddScoped<EventsApiService>();
+builder.Services.AddScoped<AiPlannerApiService>();
+builder.Services.AddScoped<ProfileApiService>();
 
 await builder.Build().RunAsync();
