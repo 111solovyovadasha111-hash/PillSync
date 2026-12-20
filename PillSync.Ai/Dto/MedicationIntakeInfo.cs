@@ -8,4 +8,5 @@ public record MedicationIntakeInfo(
     int OffsetMinutes,
     string? SourceUrl,
     bool FromUser,
-    string Recommendation);
+    string Recommendation,
+    string? Evidence = null);

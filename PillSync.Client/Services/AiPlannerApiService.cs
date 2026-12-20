@@ -265,6 +265,8 @@ public class MedicationIntakeItemDto
     public string MealRelation { get; set; } = "Unknown";
     public int OffsetMinutes { get; set; }
     public string? Recommendation { get; set; }
+    public string? SourceUrl { get; set; }
+    public string? Evidence { get; set; }
 }
 
 // ===== DTO ДЛЯ /api/ai/product-check =====

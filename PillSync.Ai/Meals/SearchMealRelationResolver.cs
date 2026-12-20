@@ -1,7 +1,8 @@
 
 ﻿using Microsoft.Extensions.Logging;
-using PillSync.Models;
 using PillSync.DTO;
+using PillSync.Models;
+using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Model;
 
 
 namespace PillSync.Ai;
@@ -29,6 +30,7 @@ public class SearchMealRelationResolver(
         try
         {
             answer = await search.AskAsync(MealRulePrompt.Question(inn, formText), ct);
+            Console.WriteLine(answer);
         }
         catch (AiUnavailableException)
         {
@@ -46,6 +48,7 @@ public class SearchMealRelationResolver(
                 MealRulePrompt.Instructions,
                 MealRulePrompt.User(inn, formText, content),
                 ct);
+            Console.WriteLine(json);
         }
         catch (AiUnavailableException)
         {
@@ -54,7 +57,10 @@ public class SearchMealRelationResolver(
 
         var check = MealRelationValidator.Validate(json, content, answer.Source, inn, m.ReleaseForm);
         if (check.Reason is { } reason)
+        {
             log.LogInformation("[MealRule] Unknown: {Code}", reason);
+            return check.Fact;
+        }
 
         if (check.Fact.Relation != MealRelation.Unknown)
             await WriteCacheAsync(inn, formKey, check.Fact, ct);

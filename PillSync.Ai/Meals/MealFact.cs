@@ -1,4 +1,8 @@
 ﻿using PillSync.Models;
 
 namespace PillSync.Ai;
-public record MealFact(MealRelation Relation, int OffsetMinutes, string? SourceUrl);
+public sealed record MealFact(
+    MealRelation Relation,
+    int OffsetMinutes,
+    string? SourceUrl,
+    string? Evidence = null);

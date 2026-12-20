@@ -310,7 +310,8 @@
         }
         else if (incomplete)
         {
-            text = "Не все пары препаратов удалось проверить, поэтому гарантировать отсутствие взаимодействий нельзя. Проконсультируйтесь с врачом или фармацевтом.";
+            // Совет «проконсультируйтесь» идёт в Message, здесь не дублируем
+            text = "Не все пары препаратов удалось проверить, поэтому гарантировать отсутствие взаимодействий нельзя.";
         }
         else
         {
@@ -376,8 +377,17 @@
             return;
         }
 
-        // Текст формирует бэкенд; здесь его не переинтерпретируем
-        AddBot($"{med.Name}: {info.Recommendation}");
+        // Текст (включая цитату, если она есть) формирует бэкенд.
+        // Здесь его не переписываем и не интерпретируем MealRelation.
+        var details = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(info.Evidence))
+            details.Add($"Цитата из инструкции: «{info.Evidence}»");
+
+        if (!string.IsNullOrWhiteSpace(info.SourceUrl))
+            details.Add($"Источник инструкции: {info.SourceUrl}");
+
+        AddBot($"{med.Name}: {info.Recommendation}", details: details);
     }
 
     // ========== СЦЕНАРИЙ 4: Проверить ограничения (POST api/ai/product-check) ==========

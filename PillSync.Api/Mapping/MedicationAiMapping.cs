@@ -22,8 +22,15 @@ public static class MedicationAiMapping
             ReleaseForm: m.ReleaseForm
         );
 
-    public static MedicationIntakeInfo ToIntakeInfo(this Medication m, MealRelation relation,
-        int offset, string? sourceUrl, bool fromUser, string? recommendation = null) =>
-        new(m.Id, m.Name, relation, offset, sourceUrl, fromUser,
-            recommendation ?? IntakeRecommendation.For(relation, offset));
+    public static MedicationIntakeInfo ToIntakeInfo(
+       this Medication m,
+       MealRelation relation,
+       int offset,
+       string? sourceUrl,
+       bool fromUser,
+       string? recommendation = null,
+       string? evidence = null) =>
+       new(m.Id, m.Name, relation, offset, sourceUrl, fromUser,
+           recommendation ?? IntakeRecommendation.For(relation, offset),
+           evidence);
 }

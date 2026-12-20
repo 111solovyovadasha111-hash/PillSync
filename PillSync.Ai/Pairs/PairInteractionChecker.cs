@@ -25,6 +25,7 @@ public class PairInteractionChecker(
 
         var result = await AskPairAsync(a, b, ct);
 
+
         if (result.Verdict != PairVerdict.Unclear)
         {
             var days = result.Verdict is PairVerdict.Contraindicated or PairVerdict.Caution ? 30 : 7;
@@ -46,6 +47,7 @@ public class PairInteractionChecker(
         try
         {
             answer = await search.AskAsync(Question(a, b), ct);
+            Console.WriteLine(answer);
         }
         catch (AiUnavailableException)
         {
@@ -68,6 +70,7 @@ public class PairInteractionChecker(
         }
 
         var (verdict, summary) = SearchAnswerParser.Classify(answer.Content);
+        Console.WriteLine(summary);
         if (verdict == PairVerdict.Unclear)
             log.LogInformation("[Pair] Unclear: unsure");
 

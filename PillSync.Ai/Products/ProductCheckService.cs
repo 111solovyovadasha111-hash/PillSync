@@ -57,6 +57,7 @@ public class ProductCheckService(
         try
         {
             answer = await search.AskAsync(ProductPrompt.Question(product, inn, formText), ct);
+            Console.WriteLine(answer);
         }
         catch (AiUnavailableException)
         {
@@ -74,6 +75,7 @@ public class ProductCheckService(
                 ProductPrompt.Instructions,
                 ProductPrompt.User(product, inn, formText, content),
                 ct);
+            Console.WriteLine(json);
         }
         catch (AiUnavailableException)
         {
