@@ -4,6 +4,8 @@ using PillSync.Api.Validators;
 using PillSync.Api.Services;
 using PillSync.Data.Repositories;
 using PillSync.Data.Repositories.Cache;
+using Microsoft.AspNetCore.Identity;
+using PillSync.Models;
 
 namespace PillSync.Api.Extensions;
 
@@ -40,7 +42,9 @@ public static class AppServicesExtensions
 
         services.Configure<SmtpOptions>(config.GetSection("Smtp"));
         services.AddTransient<IEmailSender, SmtpEmailSender>();
-        
+
+        services.AddScoped<IPasswordHasher<RegistrationCode>, PasswordHasher<RegistrationCode>>();
+
         services.AddValidatorsFromAssemblyContaining<MedicationCreateDtoValidator>();
 
         services.AddHealthChecks();
