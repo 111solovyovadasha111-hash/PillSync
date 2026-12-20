@@ -81,10 +81,40 @@
     border-color: #6C27FF;
 }
 
-.settings-input.readonly {
-    background: #F3F4F6;
-    color: #9CA3AF;
-    cursor: not-allowed;
+/* Переключатель пола */
+.gender-selector {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+}
+
+.gender-btn {
+    flex: 1;
+    height: 48px;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 500;
+    color: #1A1A1A;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gender-btn:hover {
+    border-color: #6C27FF;
+    background: #FAF8FF;
+}
+
+.gender-btn.active {
+    background: #6C27FF;
+    color: #FFFFFF;
+    border-color: #6C27FF;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(108, 39, 255, 0.25);
 }
 
 .form-row {
@@ -110,7 +140,7 @@
     color: #1A1A1A;
 }
 
-/* Сам тумблер с жесткими размерами (исправление растягивания) */
+/* Тумблер */
 .custom-switch {
     position: relative;
     display: inline-block;

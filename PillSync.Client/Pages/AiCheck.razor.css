@@ -9,7 +9,7 @@
     box-sizing: border-box;
     background-color: #FFFFFF;
     position: relative;
-    padding-bottom: 160px; /* отступ снизу под фиксированную панель ввода */
+    padding-bottom: 180px; /* достаточный отступ снизу, чтобы текст не скрывался за панелью */
 }
 
 /* ================= 1. ШАПКА ЧАТА ================= */
@@ -103,6 +103,7 @@
     align-self: flex-end;
     box-shadow: 0px 3px 8px rgba(108, 39, 255, 0.25);
     box-sizing: border-box;
+    word-break: break-word;
 }
 
 /* Карточка ответа ИИ (нежно-лавандовая слева) */
@@ -116,6 +117,7 @@
     width: 100%;
     align-self: flex-start;
     box-sizing: border-box;
+    word-break: break-word;
 }
 
 .bot-msg-card.loading-pill {
@@ -133,99 +135,27 @@
 .bot-msg-text {
     font-size: 13.5px;
     color: #2D2342;
+    word-break: break-word;
 }
 
-/* Внутренняя белая карточка с расписанием (по макету 2) */
-.plan-inner-card {
-    background: #FFFFFF;
-    border-radius: 12px;
-    padding: 12px 14px;
-    margin-top: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    box-shadow: 0px 1px 4px rgba(108, 39, 255, 0.06);
-    box-sizing: border-box;
+.bot-msg-detail {
+    font-size: 13px;
+    color: #4C3D69;
+    margin-top: 6px;
+    line-height: 1.4;
+    word-break: break-word;
 }
 
-.plan-items-list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.plan-item-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-}
-
-.plan-icon {
-    font-size: 15px;
-}
-
-.plan-time {
-    color: #6C27FF;
-    font-weight: 700;
-    font-size: 14px;
-}
-
-.plan-name {
-    color: #111111;
-    font-weight: 600;
-    font-size: 14px;
-}
-
-/* Кнопка «Применить новое расписание» */
-.btn-apply-plan {
+.scroll-anchor {
+    height: 1px;
     width: 100%;
-    background-color: #6C27FF;
-    color: #FFFFFF;
-    border: none;
-    border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 13.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background-color 0.2s ease;
-    margin-top: 4px;
-}
-
-.btn-apply-plan:hover {
-    background-color: #581CD8;
-}
-
-.btn-apply-plan:active {
-    transform: scale(0.98);
-}
-
-/* Зеленая плашка «✓ Расписание обновлено!» */
-.plan-applied-badge {
-    width: 100%;
-    background: #E8F8F0;
-    color: #22C55E;
-    border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 13.5px;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    box-sizing: border-box;
-    margin-top: 4px;
-}
-
-.check-icon {
-    font-weight: 700;
-    font-size: 15px;
+    visibility: hidden;
 }
 
 /* ================= 3. НИЖНЯЯ ПАНЕЛЬ ЧАТА ================= */
 .chat-bottom-fixed {
     position: fixed;
-    bottom: 60px; /* прямо над меню */
+    bottom: 60px; /* прямо над нижним меню */
     left: 50%;
     transform: translateX(-50%);
     width: 100%;
@@ -318,7 +248,7 @@
     cursor: pointer;
 }
 
-/* ================= 4. ЭКРАН ВЫБОРА ПРЕПАРАТА (СЦЕНАРИЙ 3) ================= */
+/* ================= 4. ЭКРАН ВЫБОРА ПРЕПАРАТА ================= */
 .select-header {
     display: flex;
     align-items: center;

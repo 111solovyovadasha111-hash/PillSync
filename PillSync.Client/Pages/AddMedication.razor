@@ -1,12 +1,14 @@
 @page "/add-medication"
+@using System.Net.Http.Json
 @using PillSync.Client.Services
 @using PillSync.DTO
 @using PillSync.Models
 @inject NavigationManager Navigation
 @inject MedicationApiService MedicationApi
+@inject HttpClient Http
 
 <div class="wizard-container">
-    @if (currentStep < 7)
+    @if (currentStep < 9)
     {
         <div class="wizard-header">
             <button type="button" class="back-btn" @onclick="HandleBack">←</button>
@@ -15,7 +17,7 @@
         </div>
 
         <div class="stepper-dots">
-            @for (int i = 1; i <= 6; i++)
+            @for (int i = 1; i <= TotalDots; i++)
             {
                 var dotIndex = i;
                 <div class="dot @(GetActiveDotIndex() == dotIndex ? "active" : "")"></div>
@@ -24,6 +26,7 @@
     }
 
     <div class="wizard-content">
+        @* Шаг 1: Название препарата *@
         @if (currentStep == 1)
         {
             <div class="step-body">
@@ -45,7 +48,30 @@
                 </button>
             </div>
         }
+        @* Шаг 2: Действующее вещество (можно пропустить) *@
         else if (currentStep == 2)
+        {
+            <div class="step-body">
+                <span class="input-label">Действующее вещество (МНН)</span>
+                <input type="text" 
+                       class="custom-input" 
+                       placeholder="Например, Магния лактат или Ибупрофен"
+                       maxlength="50"
+                       @bind="activeIngredient" 
+                       @bind:event="oninput" 
+                       autofocus />
+                <span class="input-hint">Если не знаете — можно пропустить. Мы используем торговое название.</span>
+            </div>
+            <div class="wizard-footer">
+                <button type="button" 
+                        class="btn-primary" 
+                        @onclick="NextStep">
+                    @(string.IsNullOrWhiteSpace(activeIngredient) ? "Пропустить" : "Продолжить")
+                </button>
+            </div>
+        }
+        @* Шаг 3: Дозировка *@
+        else if (currentStep == 3)
         {
             <div class="step-body">
                 <span class="input-label">Введите дозировку препарата</span>
@@ -71,7 +97,8 @@
                 </button>
             </div>
         }
-        else if (currentStep == 3)
+        @* Шаг 4: Форма выпуска *@
+        else if (currentStep == 4)
         {
             <div class="step-body">
                 <span class="input-label">Какая форма выпуска у препарата?</span>
@@ -94,7 +121,8 @@
                 </button>
             </div>
         }
-        else if (currentStep == 4)
+        @* Шаг 5: Частота приема *@
+        else if (currentStep == 5)
         {
             <div class="step-body">
                 <span class="input-label">Как часто вы его принимаете?</span>
@@ -117,7 +145,8 @@
                 </button>
             </div>
         }
-        else if (currentStep == 5)
+        @* Шаг 6: Периодичность (если выбрано X) *@
+        else if (currentStep == 6)
         {
             <div class="step-body">
                 <span class="input-label">Выберите период приёма препарата</span>
@@ -150,7 +179,8 @@
                 </button>
             </div>
         }
-        else if (currentStep == 6)
+        @* Шаг 7: Количество приемов *@
+        else if (currentStep == 7)
         {
             <div class="step-body">
                 <span class="input-label">Сколько у вас приёмов лекарства в день?</span>
@@ -163,6 +193,61 @@
                         </div>
                     }
                 </div>
+            </div>
+            <div class="wizard-footer">
+                <button type="button" 
+                        class="btn-primary @(string.IsNullOrEmpty(selectedDoseOption) ? "disabled" : "")" 
+                        disabled="@string.IsNullOrEmpty(selectedDoseOption)" 
+                        @onclick="GoToTimeStepAsync">
+                    Продолжить
+                </button>
+            </div>
+        }
+        @* Шаг 8: Выбор времени приёма и проверка ИИ *@
+        else if (currentStep == 8)
+        {
+            <div class="step-body">
+                <span class="input-label">Укажите удобное время для каждого приёма</span>
+
+                @if (isCheckingAi)
+                {
+                    <div class="ai-checking-hint">
+                        <span class="ai-spinner"></span>
+                        <span>ИИ проверяет совместимость с другими препаратами...</span>
+                    </div>
+                }
+
+                <div class="time-picker-list">
+                    @for (int i = 0; i < intakeTimes.Count; i++)
+                    {
+                        var idx = i;
+                        <div class="time-row">
+                            <span class="time-label">Приём @(idx + 1)</span>
+                            <input type="time" class="time-input" @bind="intakeTimes[idx]" onclick="this.showPicker?.()" />
+                        </div>
+                    }
+                </div>
+
+                @if (hasConflict && !isCheckingAi)
+                {
+                    <div class="conflict-card">
+                        <div class="conflict-header">
+                            <span class="conflict-icon">⚠️</span>
+                            <span class="conflict-title">Обнаружен конфликт</span>
+                        </div>
+                        <p class="conflict-text">@conflictWarning</p>
+                        
+                        <div class="conflict-suggested">
+                            <span class="suggested-title">Рекомендованное ИИ время (со сдвигом на 2 часа):</span>
+                            <div class="suggested-badges">
+                                @for (int i = 0; i < suggestedTimes.Count; i++)
+                                {
+                                    <span class="time-badge">Приём @(i + 1): @suggestedTimes[i].ToString("HH:mm")</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
 
                 @if (!string.IsNullOrEmpty(errorMessage))
                 {
@@ -171,16 +256,38 @@
                     </div>
                 }
             </div>
+
             <div class="wizard-footer">
-                <button type="button" 
-                        class="btn-primary @(string.IsNullOrEmpty(selectedDoseOption) || isSaving ? "disabled" : "")" 
-                        disabled="@(string.IsNullOrEmpty(selectedDoseOption) || isSaving)" 
-                        @onclick="SaveMedicationAsync">
-                    @(isSaving ? "Сохранение..." : "Продолжить")
-                </button>
+                @if (hasConflict && !isCheckingAi)
+                {
+                    <div class="conflict-actions">
+                        <button type="button" 
+                                class="btn-primary" 
+                                disabled="@isSaving" 
+                                @onclick="ApplyAiRecommendationAndSaveAsync">
+                            @(isSaving ? "Сохранение..." : "Применить рекомендацию ИИ")
+                        </button>
+                        <button type="button" 
+                                class="btn-secondary" 
+                                disabled="@isSaving" 
+                                @onclick="SaveUserTimesAsync">
+                            Оставить моё время
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <button type="button" 
+                            class="btn-primary @(isSaving || isCheckingAi ? "disabled" : "")" 
+                            disabled="@(isSaving || isCheckingAi)" 
+                            @onclick="SaveUserTimesAsync">
+                        @(isSaving ? "Сохранение..." : "Сохранить")
+                    </button>
+                }
             </div>
         }
-        else if (currentStep == 7)
+        @* Шаг 9: Экран успеха *@
+        else if (currentStep == 9)
         {
             <div class="success-screen">
                 <div class="success-center-content">
@@ -208,12 +315,19 @@
     private string? errorMessage = null;
 
     private string medName = "";
+    private string activeIngredient = "";
     private string medDose = "";
     private string selectedForm = "";
     private string selectedFrequency = "";
     private int selectedInterval = 0;
     private bool isDropdownOpen = false;
     private string selectedDoseOption = "";
+
+    private List<TimeOnly> intakeTimes = new();
+    private List<TimeOnly> suggestedTimes = new();
+    private bool isCheckingAi = false;
+    private bool hasConflict = false;
+    private string conflictWarning = "";
 
     private readonly List<string> releaseForms = new()
     {
@@ -243,14 +357,18 @@
         "Более 3 раз в день"
     };
 
+    private int TotalDots => selectedFrequency.Contains("X") ? 8 : 7;
+
     private string GetStepTitle() => currentStep switch
     {
         1 => "Добавьте название",
-        2 => "Добавьте дозировку",
-        3 => "Выберите форму препарата",
-        4 => "Выберите частоту использования",
-        5 => "Выберите период",
-        6 => "Количество приёмов",
+        2 => "Действующее вещество",
+        3 => "Добавьте дозировку",
+        4 => "Выберите форму препарата",
+        5 => "Выберите частоту использования",
+        6 => "Выберите период",
+        7 => "Количество приёмов",
+        8 => "Время приёма",
         _ => "Добавьте препарат"
     };
 
@@ -262,6 +380,8 @@
         4 => 4,
         5 => 5,
         6 => 6,
+        7 => selectedFrequency.Contains("X") ? 7 : 6,
+        8 => selectedFrequency.Contains("X") ? 8 : 7,
         _ => 1
     };
 
@@ -273,9 +393,9 @@
         {
             Navigation.NavigateTo("schedule");
         }
-        else if (currentStep == 6 && !selectedFrequency.Contains("X"))
+        else if (currentStep == 7 && !selectedFrequency.Contains("X"))
         {
-            currentStep = 4;
+            currentStep = 5;
         }
         else
         {
@@ -295,12 +415,12 @@
 
         if (selectedFrequency.Contains("X"))
         {
-            currentStep = 5;
+            currentStep = 6;
         }
         else
         {
             selectedInterval = 1;
-            currentStep = 6;
+            currentStep = 7;
         }
     }
 
@@ -310,7 +430,165 @@
         isDropdownOpen = false;
     }
 
-    private async Task SaveMedicationAsync()
+    private async Task GoToTimeStepAsync()
+    {
+        errorMessage = null;
+        var dosesCount = selectedDoseOption switch
+        {
+            "1 раз в день" => 1,
+            "2 раза в день" => 2,
+            "3 раза в день" => 3,
+            _ => 4
+        };
+
+        intakeTimes = dosesCount switch
+        {
+            1 => new List<TimeOnly> { new TimeOnly(9, 0) },
+            2 => new List<TimeOnly> { new TimeOnly(9, 0), new TimeOnly(21, 0) },
+            3 => new List<TimeOnly> { new TimeOnly(8, 0), new TimeOnly(14, 0), new TimeOnly(20, 0) },
+            _ => new List<TimeOnly> { new TimeOnly(8, 0), new TimeOnly(12, 0), new TimeOnly(16, 0), new TimeOnly(20, 0) }
+        };
+
+        currentStep = 8;
+        await CheckAiConflictsAsync();
+    }
+
+    private async Task CheckAiConflictsAsync()
+    {
+        isCheckingAi = true;
+        hasConflict = false;
+        conflictWarning = "";
+        suggestedTimes.Clear();
+
+        try
+        {
+            var existingDrugNames = new List<string>();
+
+            try
+            {
+                var medResp = await Http.GetAsync("api/Medications");
+                if (medResp.IsSuccessStatusCode)
+                {
+                    var meds = await medResp.Content.ReadFromJsonAsync<List<System.Text.Json.JsonElement>>();
+                    if (meds != null)
+                    {
+                        foreach (var m in meds)
+                        {
+                            string? drugName = null;
+                            if (m.TryGetProperty("activeIngredient", out var ai) || m.TryGetProperty("ActiveIngredient", out ai))
+                                drugName = ai.GetString();
+                            if (string.IsNullOrWhiteSpace(drugName) && (m.TryGetProperty("name", out var n) || m.TryGetProperty("Name", out n)))
+                                drugName = n.GetString();
+
+                            if (!string.IsNullOrWhiteSpace(drugName))
+                                existingDrugNames.Add(drugName);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (existingDrugNames.Count == 0)
+            {
+                try
+                {
+                    var courseResp = await Http.GetAsync("api/Courses");
+                    if (courseResp.IsSuccessStatusCode)
+                    {
+                        var courses = await courseResp.Content.ReadFromJsonAsync<List<System.Text.Json.JsonElement>>();
+                        if (courses != null)
+                        {
+                            foreach (var c in courses)
+                            {
+                                string? drugName = null;
+                                if (c.TryGetProperty("activeIngredient", out var ai) || c.TryGetProperty("ActiveIngredient", out ai))
+                                    drugName = ai.GetString();
+                                if (string.IsNullOrWhiteSpace(drugName) && (c.TryGetProperty("medicationName", out var mn) || c.TryGetProperty("MedicationName", out mn)))
+                                    drugName = mn.GetString();
+
+                                if (!string.IsNullOrWhiteSpace(drugName))
+                                    existingDrugNames.Add(drugName);
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            var currentDrug = string.IsNullOrWhiteSpace(activeIngredient) ? medName.Trim() : activeIngredient.Trim();
+
+            foreach (var existingDrug in existingDrugNames)
+            {
+                if (string.Equals(existingDrug, currentDrug, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var payload = new { drug1 = currentDrug, drug2 = existingDrug };
+                HttpResponseMessage? aiResp = null;
+
+                try
+                {
+                    aiResp = await Http.PostAsJsonAsync("api/AiPlanner/check-pair", payload);
+                }
+                catch { }
+
+                if (aiResp == null || !aiResp.IsSuccessStatusCode)
+                {
+                    try
+                    {
+                        aiResp = await Http.PostAsJsonAsync("api/Ai/check-pair", payload);
+                    }
+                    catch { }
+                }
+
+                if (aiResp != null && aiResp.IsSuccessStatusCode)
+                {
+                    var json = await aiResp.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+                    bool isCompatible = true;
+                    string? warn = null;
+
+                    if (json.TryGetProperty("isCompatible", out var comp) || json.TryGetProperty("IsCompatible", out comp))
+                        isCompatible = comp.GetBoolean();
+
+                    if (json.TryGetProperty("warning", out var w) || json.TryGetProperty("Warning", out w))
+                        warn = w.GetString();
+
+                    if (!isCompatible)
+                    {
+                        hasConflict = true;
+                        conflictWarning = !string.IsNullOrWhiteSpace(warn) 
+                            ? warn 
+                            : $"Препарат «{medName}» может конфликтовать с «{existingDrug}». Рекомендуется разнести приемы по времени.";
+
+                        foreach (var t in intakeTimes)
+                        {
+                            suggestedTimes.Add(t.AddHours(2));
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Ai Check Error: {ex.Message}");
+        }
+        finally
+        {
+            isCheckingAi = false;
+        }
+    }
+
+    private async Task ApplyAiRecommendationAndSaveAsync()
+    {
+        await SaveWithTimesAsync(suggestedTimes);
+    }
+
+    private async Task SaveUserTimesAsync()
+    {
+        await SaveWithTimesAsync(intakeTimes);
+    }
+
+    private async Task SaveWithTimesAsync(List<TimeOnly> timesToSave)
     {
         if (isSaving) return;
         isSaving = true;
@@ -345,21 +623,7 @@
                 interval = 1;
             }
 
-            var dosesCount = selectedDoseOption switch
-            {
-                "1 раз в день" => 1,
-                "2 раза в день" => 2,
-                "3 раза в день" => 3,
-                _ => 4
-            };
-
-            var intakeTimes = dosesCount switch
-            {
-                1 => new List<TimeOnly> { new TimeOnly(9, 0) },
-                2 => new List<TimeOnly> { new TimeOnly(9, 0), new TimeOnly(21, 0) },
-                3 => new List<TimeOnly> { new TimeOnly(8, 0), new TimeOnly(14, 0), new TimeOnly(20, 0) },
-                _ => new List<TimeOnly> { new TimeOnly(8, 0), new TimeOnly(12, 0), new TimeOnly(16, 0), new TimeOnly(20, 0) }
-            };
+            var dosesCount = timesToSave.Count > 0 ? timesToSave.Count : 1;
 
             var rawDose = medDose.Trim();
             var doseValue = rawDose;
@@ -379,17 +643,21 @@
             var cleanName = medName.Trim();
             if (cleanName.Length > 50) cleanName = cleanName.Substring(0, 50).Trim();
 
+            var cleanIngredient = string.IsNullOrWhiteSpace(activeIngredient) 
+                ? cleanName 
+                : activeIngredient.Trim();
+
             var newMed = new MedicationCreateDto
             {
                 Name = cleanName,
-                ActiveIngredient = cleanName,
+                ActiveIngredient = cleanIngredient,
                 Dose = doseValue,
                 DoseUnit = doseUnit,
                 ReleaseForm = formEnum,
                 Frequency = freqEnum,
                 Interval = interval,
                 DosesPerDay = dosesCount,
-                IntakeTimes = intakeTimes,
+                IntakeTimes = timesToSave,
                 StartDate = DateTime.SpecifyKind(DateTime.Today, DateTimeKind.Utc),
                 EndDate = DateTime.SpecifyKind(DateTime.Today.AddDays(180), DateTimeKind.Utc)
             };
@@ -397,7 +665,7 @@
             var (success, apiError) = await MedicationApi.CreateMedicationAsync(newMed);
             if (success)
             {
-                currentStep = 7;
+                currentStep = 9;
             }
             else
             {

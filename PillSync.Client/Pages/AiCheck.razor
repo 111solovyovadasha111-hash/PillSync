@@ -4,6 +4,7 @@
 @using PillSync.Client.Services
 @inject PillSync.Client.Services.MedicationApiService MedicationApi
 @inject PillSync.Client.Services.AiPlannerApiService AiPlannerApi
+@inject IJSRuntime JS
 
 <div class="chat-page-wrapper">
     @if (!isSelectMedView)
@@ -13,27 +14,30 @@
         </header>
 
         <div class="chat-body">
-            <div class="quick-prompts-container">
-                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="() => RunBusyAsync(HandleCheckCourse)">
-                    <span class="prompt-title">Проверить мой курс</span>
-                    <span class="prompt-subtitle">Совместимость всех препаратов курса</span>
-                </button>
+            @if (messages.Count == 0)
+            {
+                <div class="quick-prompts-container">
+                    <button type="button" class="prompt-box" disabled="@isBusy" @onclick="() => RunBusyAsync(HandleCheckCourse)">
+                        <span class="prompt-title">Проверить мой курс</span>
+                        <span class="prompt-subtitle">Совместимость всех препаратов курса</span>
+                    </button>
 
-                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="HandleAddMedToCourse">
-                    <span class="prompt-title">Добавить препарат к курсу</span>
-                    <span class="prompt-subtitle">Можно ли выпить разовый препарат с моим курсом</span>
-                </button>
+                    <button type="button" class="prompt-box" disabled="@isBusy" @onclick="HandleAddMedToCourse">
+                        <span class="prompt-title">Добавить препарат к курсу</span>
+                        <span class="prompt-subtitle">Можно ли выпить разовый препарат с моим курсом</span>
+                    </button>
 
-                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="HandleOpenMedSelection">
-                    <span class="prompt-title">Узнать время приёма</span>
-                    <span class="prompt-subtitle">Натощак, с едой или после: правильные интервалы</span>
-                </button>
+                    <button type="button" class="prompt-box" disabled="@isBusy" @onclick="HandleOpenMedSelection">
+                        <span class="prompt-title">Узнать время приёма</span>
+                        <span class="prompt-subtitle">Натощак, с едой или после: правильные интервалы</span>
+                    </button>
 
-                <button type="button" class="prompt-box" disabled="@isBusy" @onclick="() => RunBusyAsync(HandleCheckRestrictions)">
-                    <span class="prompt-title">Проверить ограничения</span>
-                    <span class="prompt-subtitle">Совместимость с алкоголем, кофе, молоком и другими продуктами</span>
-                </button>
-            </div>
+                    <button type="button" class="prompt-box" disabled="@isBusy" @onclick="() => RunBusyAsync(HandleCheckRestrictions)">
+                        <span class="prompt-title">Проверить ограничения</span>
+                        <span class="prompt-subtitle">Совместимость с алкоголем, кофе, молоком и другими продуктами</span>
+                    </button>
+                </div>
+            }
 
             @if (messages.Count > 0)
             {
@@ -59,6 +63,7 @@
                             </div>
                         }
                     }
+                    <div id="chat-scroll-anchor" class="scroll-anchor"></div>
                 </div>
             }
         </div>
@@ -164,12 +169,32 @@
     private bool isBusy;
     private bool waitingForProduct;
     private int? selectedMedId;
+    private bool shouldScrollToBottom;
 
     private bool CanSend => !isBusy && !string.IsNullOrWhiteSpace(inputQuery);
 
     protected override async Task OnInitializedAsync()
     {
         await LoadUserMedicationsAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (shouldScrollToBottom)
+        {
+            shouldScrollToBottom = false;
+            try
+            {
+                await JS.InvokeVoidAsync("eval", "document.getElementById('chat-scroll-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'end' });");
+            }
+            catch { }
+        }
+    }
+
+    private void TriggerScroll()
+    {
+        shouldScrollToBottom = true;
+        StateHasChanged();
     }
 
     // ========== Загрузка препаратов курса ==========
@@ -193,7 +218,6 @@
         }
     }
 
-    // Возвращает текст ошибки, если курс нельзя использовать для проверки
     private string? CourseError()
     {
         if (medsLoadFailed)
@@ -210,13 +234,18 @@
 
     // ========== Служебные методы ==========
 
-    private void AddUser(string text) =>
+    private void AddUser(string text)
+    {
         messages.Add(new ChatMessage { IsUser = true, Text = text });
+        TriggerScroll();
+    }
 
-    private void AddBot(string text, bool isError = false, List<string>? details = null) =>
+    private void AddBot(string text, bool isError = false, List<string>? details = null)
+    {
         messages.Add(new ChatMessage { Text = text, IsError = isError, Details = details ?? new List<string>() });
+        TriggerScroll();
+    }
 
-    // Блокирует повторную отправку, пока выполняется предыдущий сценарий
     private async Task RunBusyAsync(Func<Task> action)
     {
         if (isBusy) return;
@@ -230,15 +259,15 @@
         finally
         {
             isBusy = false;
+            TriggerScroll();
         }
     }
 
-    // Показывает индикатор загрузки, при любой ошибке возвращает null
     private async Task<T?> RequestWithLoaderAsync<T>(Func<Task<T?>> request) where T : class
     {
         var loader = new ChatMessage { IsLoading = true };
         messages.Add(loader);
-        StateHasChanged();
+        TriggerScroll();
 
         try
         {
@@ -251,12 +280,13 @@
         finally
         {
             messages.Remove(loader);
+            TriggerScroll();
         }
     }
 
     private void BackToChat() => isSelectMedView = false;
 
-    // ========== СЦЕНАРИЙ 1: Проверить мой курс (POST api/ai/interactions) ==========
+    // ========== СЦЕНАРИЙ 1: Проверить мой курс ==========
 
     private async Task HandleCheckCourse()
     {
@@ -339,7 +369,7 @@
         AddBot("Проверка нового препарата по названию пока недоступна. Сейчас можно проверить только препараты, которые уже добавлены в курс: нажмите «Проверить мой курс».");
     }
 
-    // ========== СЦЕНАРИЙ 3: Узнать время приёма (POST api/ai/medications-intake) ==========
+    // ========== СЦЕНАРИЙ 3: Узнать время приёма ==========
 
     private async Task HandleOpenMedSelection()
     {
@@ -390,7 +420,7 @@
         AddBot($"{med.Name}: {info.Recommendation}", details: details);
     }
 
-    // ========== СЦЕНАРИЙ 4: Проверить ограничения (POST api/ai/product-check) ==========
+    // ========== СЦЕНАРИЙ 4: Проверить ограничения ==========
 
     private async Task HandleCheckRestrictions()
     {
@@ -471,7 +501,7 @@
         }
 
         if (!ProductRegex.IsMatch(query))
-        {
+            {
             AddBot(ProductFormatError, isError: true);
             return;
         }

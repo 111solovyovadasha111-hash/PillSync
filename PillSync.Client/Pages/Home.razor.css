@@ -10,6 +10,7 @@
     margin: 0 auto;
     box-sizing: border-box;
     padding: 0 20px 100px 20px;
+    background-color: #FFFFFF;
 }
 
 /* Шапка с датой и стрелками */
@@ -18,6 +19,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 0 20px 0;
+    background-color: #FFFFFF;
 }
 
 .arrow-btn {
