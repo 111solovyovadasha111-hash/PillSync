@@ -1,181 +1,246 @@
 .settings-container {
     display: flex;
     flex-direction: column;
-    min-height: calc(100vh - 110px);
-    user-select: none;
+    min-height: 100vh;
+    background-color: #FFFFFF;
+    padding: 24px 20px 100px 20px;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    position: relative;
 }
 
+/* Шапка */
 .settings-header {
-    text-align: center;
-    padding: 8px 0 16px 0;
+    margin-bottom: 24px;
 }
 
 .settings-title {
-    font-size: 18px;
+    font-size: 24px;
     font-weight: 700;
+    color: #1A1A1A;
     margin: 0;
-    color: #111111;
 }
 
-.settings-content {
-    flex: 1;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding-bottom: 10px;
-}
-
-.section-label {
-    font-size: 12px;
+.loading-state {
+    text-align: center;
+    padding: 40px 0;
     color: #8E8E93;
-    font-weight: 500;
-    margin-left: 2px;
+    font-size: 16px;
 }
 
-.mt-16 {
-    margin-top: 14px;
+/* Секции */
+.settings-section {
+    background-color: #F8F9FE;
+    border-radius: 16px;
+    padding: 18px 16px;
+    margin-bottom: 20px;
 }
 
-/* Карточки полей */
-.field-card {
-    background-color: #FFFFFF;
-    border: 1px solid #EAEAEA;
-    border-radius: 14px;
-    padding: 10px 16px;
+.section-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #2C1A4D;
+    margin: 0 0 16px 0;
+}
+
+/* Поля формы */
+.form-group {
     display: flex;
     flex-direction: column;
+    margin-bottom: 14px;
+}
+
+.form-group:last-child {
+    margin-bottom: 0;
+}
+
+.input-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: #6B7280;
+    margin-bottom: 6px;
+}
+
+.settings-input {
+    width: 100%;
+    height: 48px;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    padding: 0 14px;
+    font-size: 15px;
+    color: #1A1A1A;
+    box-sizing: border-box;
+    outline: none;
     transition: border-color 0.2s;
 }
 
-.field-card:focus-within {
+.settings-input:focus {
     border-color: #6C27FF;
 }
 
-.field-caption {
-    font-size: 11px;
-    color: #8E8E93;
-    margin-bottom: 2px;
+.settings-input.readonly {
+    background: #F3F4F6;
+    color: #9CA3AF;
+    cursor: not-allowed;
 }
 
-.field-input {
-    border: none;
-    outline: none;
-    font-size: 15px;
-    color: #222222;
-    padding: 0;
-    background: transparent;
-    font-family: inherit;
+.form-row {
+    display: flex;
+    gap: 12px;
 }
 
-/* Цвет плейсхолдера "Заполнить" / "Добавить" */
-.field-input::placeholder {
-    color: #2D2D2D;
-    opacity: 0.85;
+.form-group.half {
+    flex: 1;
 }
 
-/* Тумблер */
-.switch-card {
-    flex-direction: row;
+/* Строка с тумблером (Switch) */
+.switch-row {
+    display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 16px;
+    padding: 4px 0;
 }
 
-.switch-title {
-    font-size: 14px;
-    color: #222222;
+.switch-label {
+    font-size: 15px;
     font-weight: 500;
+    color: #1A1A1A;
 }
 
-.toggle-switch {
+/* Сам тумблер с жесткими размерами (исправление растягивания) */
+.custom-switch {
     position: relative;
     display: inline-block;
-    width: 44px;
-    height: 24px;
+    width: 50px;
+    height: 28px;
+    flex-shrink: 0;
+    cursor: pointer;
+    margin: 0;
 }
 
-.toggle-switch input {
+.custom-switch input {
     opacity: 0;
     width: 0;
     height: 0;
+    position: absolute;
 }
 
 .slider {
     position: absolute;
     cursor: pointer;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background-color: #E5E5EA;
-    transition: .3s;
-    border-radius: 24px;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #E2D9F3;
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 28px;
 }
 
 .slider:before {
     position: absolute;
     content: "";
-    height: 18px;
-    width: 18px;
+    height: 22px;
+    width: 22px;
     left: 3px;
     bottom: 3px;
-    background-color: white;
-    transition: .3s;
+    background-color: #FFFFFF;
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     border-radius: 50%;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
 }
 
-input:checked + .slider {
+.custom-switch input:checked + .slider {
     background-color: #6C27FF;
 }
 
-input:checked + .slider:before {
-    transform: translateX(20px);
+.custom-switch input:checked + .slider:before {
+    transform: translateX(22px);
 }
 
-/* ================= ПЛАШКА "ДАННЫЕ СОХРАНЕНЫ" ================= */
-.toast-wrapper {
-    min-height: 42px;
+/* Неоновый зеленый бейдж при сохранении */
+.save-success-badge {
+    background-color: #ECFDF5;
+    color: #059669;
+    border: 1px solid #10B981;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: 16px;
+    animation: greenPulse 1.5s infinite;
+}
+
+@keyframes greenPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
+    }
+    70% {
+        box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+    }
+}
+
+.save-error-badge {
+    background-color: #FEF2F2;
+    color: #DC2626;
+    border: 1px solid #EF4444;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 14px;
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+/* Кнопки действий */
+.settings-actions {
     display: flex;
-    justify-content: center;
-    align-items: center;
+    flex-direction: column;
+    gap: 12px;
     margin-top: 10px;
 }
 
-.saved-toast {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 18px;
-    border-radius: 20px;
-    background-color: #FFFFFF;
-    color: #242424;
-    font-size: 13px;
-    font-weight: 500;
-    position: relative;
-    border: 1.5px solid #2ECC71; /* Зеленая рамка как в макете */
-    box-shadow: 0 0 10px rgba(46, 204, 113, 0.35); /* Неоновое свечение */
-    animation: toastPop 0.3s ease-out, greenPulse 1.2s infinite alternate ease-in-out;
+.btn-save {
+    width: 100%;
+    height: 50px;
+    background-color: #6C27FF;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
 }
 
-/* Анимация плавного появления плашки */
-@keyframes toastPop {
-    from {
-        opacity: 0;
-        transform: translateY(6px) scale(0.96);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+.btn-save:active {
+    transform: scale(0.98);
 }
 
-/* Эффект пробегающего / пульсирующего зелёного цвета по периметру */
-@keyframes greenPulse {
-    0% {
-        border-color: #27AE60;
-        box-shadow: 0 0 4px rgba(39, 174, 96, 0.2);
-    }
-    100% {
-        border-color: #2ECC71;
-        box-shadow: 0 0 14px rgba(46, 204, 113, 0.7);
-    }
+.btn-save.disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn-logout {
+    width: 100%;
+    height: 48px;
+    background: transparent;
+    color: #EF4444;
+    border: 1px solid #FCA5A5;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-logout:hover {
+    background-color: #FEF2F2;
 }
