@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using PillSync.Api.Handlers;
 using PillSync.DTO;
+using Microsoft.AspNetCore.Authorization;
 
 namespace PillSync.Api.Controllers;
 
@@ -51,5 +52,35 @@ public class AuthController : ControllerBase
         
         if (token == null) return Unauthorized(error);
         return Ok(new { Token = token });
+    }
+
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword(
+    [FromBody] ForgotPasswordRequestDto dto)
+    {
+        await _handler.RequestPasswordResetAsync(dto);
+
+        // Ответ одинаковый, существует ли такой аккаунт и удалось ли отправить письмо.
+        return Ok(new
+        {
+            Message = "Если аккаунт с таким адресом и подтверждённой почтой существует, мы отправили ссылку для сброса пароля."
+        });
+    }
+
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequestDto dto)
+    {
+        var (success, error) = await _handler.ResetPasswordAsync(dto);
+
+        if (!success)
+            return BadRequest(new { Error = error });
+
+        return Ok(new
+        {
+            Message = "Пароль изменён. Теперь войдите с новым паролем."
+        });
     }
 }

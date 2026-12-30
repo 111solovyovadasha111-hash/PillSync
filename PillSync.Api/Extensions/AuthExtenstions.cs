@@ -26,7 +26,8 @@ public static class AuthExtensions
                 options.Password.RequiredLength = 6;
                 options.User.RequireUniqueEmail = true;
             })
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
         services.AddScoped<IPasswordHasher<RegistrationCode>, PasswordHasher<RegistrationCode>>();
 
         return services;

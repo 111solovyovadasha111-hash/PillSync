@@ -151,6 +151,84 @@ public class AuthHandler
         return (token, null);
     }
 
+    public async Task RequestPasswordResetAsync(ForgotPasswordRequestDto dto)
+    {
+        try
+        {
+            var email = dto.Email.Trim();
+            var user = await _userManager.FindByEmailAsync(email);
+
+            // Одинаково отвечаем для неизвестных и неподтверждённых адресов.
+            if (user is null || !await _userManager.IsEmailConfirmedAsync(user))
+                return;
+
+            var baseUrl = _configuration["PasswordReset:ClientBaseUrl"];
+
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var clientUri))
+                throw new InvalidOperationException(
+                    "PasswordReset:ClientBaseUrl is missing or invalid.");
+
+            // Для внешнего сайта требуем HTTPS. HTTP разрешён только для localhost при разработке.
+            var isLocalHttp =
+                clientUri.Scheme == Uri.UriSchemeHttp && clientUri.IsLoopback;
+
+            if (clientUri.Scheme != Uri.UriSchemeHttps && !isLocalHttp)
+                throw new InvalidOperationException(
+                    "Password reset links for public sites must use HTTPS.");
+
+            if (clientUri.UserInfo.Length > 0 ||
+                clientUri.Query.Length > 0 ||
+                clientUri.Fragment.Length > 0)
+            {
+                throw new InvalidOperationException(
+                    "PasswordReset:ClientBaseUrl must be a base URL without credentials, query, or fragment.");
+            }
+
+            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+            var pageUrl = clientUri.GetLeftPart(UriPartial.Path).TrimEnd('/')
+                + "/reset-password";
+
+            var resetLink =
+                $"{pageUrl}?email={Uri.EscapeDataString(email)}" +
+                $"&token={Uri.EscapeDataString(token)}";
+
+            await _emailSender.SendPasswordResetLinkAsync(email, resetLink);
+        }
+        catch (Exception ex)
+        {
+            // Не записываем в лог email, пароль или ссылку с токеном.
+            _logger.LogError(ex, "Password reset request failed.");
+        }
+    }
+
+    public async Task<(bool Success, string? Error)> ResetPasswordAsync(
+        ResetPasswordRequestDto dto)
+    {
+        const string invalidLink =
+            "Ссылка недействительна или устарела. Запросите новую.";
+
+        var user = await _userManager.FindByEmailAsync(dto.Email.Trim());
+
+        if (user is null)
+            return (false, invalidLink);
+
+        var result = await _userManager.ResetPasswordAsync(
+            user,
+            dto.Token,
+            dto.NewPassword);
+
+        if (result.Succeeded)
+            return (true, null);
+
+        if (result.Errors.Any(e =>
+                e.Code.StartsWith("Password", StringComparison.OrdinalIgnoreCase)))
+        {
+            return (false, "Новый пароль не соответствует требованиям. Нужно не менее 6 символов.");
+        }
+
+        return (false, invalidLink);
+    }
+
     private string GenerateJwtToken(AppUser user)
     {
         var jwtKey = _configuration["Jwt:Key"] ?? throw new Exception("JWT Key не найден");

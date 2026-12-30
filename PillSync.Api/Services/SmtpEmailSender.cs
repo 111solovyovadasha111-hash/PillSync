@@ -62,4 +62,37 @@ public class SmtpEmailSender : IEmailSender
         await client.SendAsync(message);
         await client.DisconnectAsync(true);
     }
+
+    public async Task SendPasswordResetLinkAsync(string email, string resetLink)
+    {
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_options.FromName, _options.FromEmail));
+        message.To.Add(MailboxAddress.Parse(email));
+        message.Subject = "Сброс пароля PillSync";
+        message.Body = new TextPart("plain")
+        {
+            Text =
+                "Вы запросили сброс пароля PillSync.\n" +
+                "Откройте ссылку, чтобы задать новый пароль:\n\n" +
+                $"{resetLink}\n\n" +
+                "Если вы не запрашивали сброс пароля, проигнорируйте это письмо."
+        };
+
+        var socketOptions = _options.UseSslOnConnect
+            ? SecureSocketOptions.SslOnConnect
+            : _options.UseStartTls
+                ? SecureSocketOptions.StartTls
+                : SecureSocketOptions.None;
+
+        using var client = new MailKit.Net.Smtp.SmtpClient();
+        await client.ConnectAsync(_options.Host, _options.Port, socketOptions);
+
+        if (_options.UseAuthentication)
+        {
+            await client.AuthenticateAsync(_options.UserName, _options.Password);
+        }
+
+        await client.SendAsync(message);
+        await client.DisconnectAsync(true);
+    }
 }
