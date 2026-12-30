@@ -170,7 +170,7 @@ public class AuthHandler
             issuer: jwtIssuer,
             audience: jwtAudience,
             claims: claims,
-            expires: DateTime.UtcNow.AddDays(7),
+            expires: DateTime.UtcNow.AddDays(365),
             signingCredentials: creds
         );
 

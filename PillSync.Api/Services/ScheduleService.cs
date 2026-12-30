@@ -12,11 +12,6 @@ public class ScheduleService : IScheduleService
     private readonly AppDbContext _context;
     private readonly ILogger<ScheduleService> _logger;
 
-    /// <summary>
-    /// Смещение часового пояса Екатеринбурга (UTC+5).
-    /// </summary>
-    private static readonly TimeSpan EkbOffset = TimeSpan.FromHours(5);
-
     public ScheduleService(AppDbContext context, ILogger<ScheduleService> logger)
     {
         _context = context;
@@ -66,7 +61,7 @@ public class ScheduleService : IScheduleService
             foreach (var time in intakeTimes)
             {
                 // Пользователь вводит время по Екатеринбургу (MVP). Переводим в UTC для хранения в базе.
-                var scheduledTime = currentDate.Add(time.ToTimeSpan()).Subtract(EkbOffset);
+                var scheduledTime = currentDate.Add(time.ToTimeSpan());
 
                 // Проверяем, нет ли уже такого события (защита от дублей)
                 var exists = await _context.DoseEvents.AnyAsync(e =>

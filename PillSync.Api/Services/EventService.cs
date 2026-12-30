@@ -12,11 +12,6 @@ public class EventService : IEventService
 {
     private readonly AppDbContext _context;
 
-    /// <summary>
-    /// Смещение часового пояса Екатеринбурга (UTC+5).
-    /// </summary>
-    private static readonly TimeSpan EkbOffset = TimeSpan.FromHours(5);
-
     public EventService(AppDbContext context)
     {
         _context = context;
@@ -34,10 +29,8 @@ public class EventService : IEventService
         var utcDate = date.Kind == DateTimeKind.Unspecified
             ? DateTime.SpecifyKind(date, DateTimeKind.Utc)
             : date.ToUniversalTime();
-
-        // 2. Вычисляем границы дня по Екатеринбургу, переведенные в UTC
-        // Если пользователь просит "10 декабря", то по ЕКБ это с 19:00 UTC 9 декабря до 19:00 UTC 10 декабря.
-        var startOfDay = utcDate.Date.Subtract(EkbOffset);
+        
+        var startOfDay = utcDate.Date;
         var endOfDay = startOfDay.AddDays(1);
 
         var events = await _context.DoseEvents
@@ -51,8 +44,7 @@ public class EventService : IEventService
         return events.Select(e => new DoseEventDto
         {
             Id = e.Id,
-            // 3. Возвращаем время на фронтенд снова в ЕКБ, чтобы Света его правильно отрисовала
-            ScheduledAt = e.ScheduledAt.Add(EkbOffset),
+            ScheduledAt = e.ScheduledAt,
             // Проверка на Overdue (сравниваем в UTC)
             Status = e.Status == DoseEventStatus.Pending && e.ScheduledAt < now
                 ? "Overdue"
